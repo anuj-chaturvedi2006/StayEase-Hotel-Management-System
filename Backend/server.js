@@ -1,24 +1,55 @@
+const env = require("./config/env");
 const express = require("express");
-const cors = require("cors");
-require("dotenv").config();
-
 const app = express();
+const cors = require("cors");
+const errorMiddleware = require("./middleware/errorMiddleware");
+const notFoundMiddleware = require("./middleware/notFoundMiddleware");
+const connectDB = require("./config/db");
+const healthRoutes = require("./routes/healthRoutes");
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+const roleRoutes = require("./routes/roleRoutes");
+const otpRoutes = require("./routes/otpRoutes");
+const hotelRoutes = require("./routes/hotelRoutes");
 
-// Middleware
 app.use(cors());
 app.use(express.json());
 
-// Test API
 app.get("/", (req, res) => {
-  res.status(200).json({
+  res.json({
     success: true,
-    message: "StayEase Backend Running Successfully"
+    message: "StayEase API Running Successfully"
   });
 });
 
-// Server
-const PORT = process.env.PORT || 2002;
+app.use("/api/auth", authRoutes);
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+app.use("/api/users", userRoutes);
+app.use("/api/admin", adminRoutes);
+
+app.use("/api/roles", roleRoutes);
+
+app.use("/api/otp", otpRoutes);
+app.use("/api/hotels", hotelRoutes);
+
+
+
+
+
+app.use(notFoundMiddleware);
+// Error Middleware (Always last)
+app.use(errorMiddleware);
+
+
+const PORT = env.PORT;
+
+const startServer = async () => {
+  await connectDB();
+
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
+};
+
+startServer();
