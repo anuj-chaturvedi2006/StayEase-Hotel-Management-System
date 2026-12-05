@@ -1,4 +1,3 @@
-
 # Dependencies
 node_modules/
 
@@ -10,16 +9,14 @@ node_modules/
 # Next.js
 .next/
 out/
-pwd
-# Build files
+
+# Build
 dist/
 build/
-coverage/
 
 # Logs
 *.log
-npm-debug.log*
 
-# System files
+# OS files
 .DS_Store
 Thumbs.db

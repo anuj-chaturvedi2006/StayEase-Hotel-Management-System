@@ -5,7 +5,6 @@ const cors = require("cors");
 const errorMiddleware = require("./middleware/errorMiddleware");
 const notFoundMiddleware = require("./middleware/notFoundMiddleware");
 const connectDB = require("./config/db");
-const healthRoutes = require("./routes/healthRoutes");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const adminRoutes = require("./routes/adminRoutes");
@@ -13,15 +12,11 @@ const roleRoutes = require("./routes/roleRoutes");
 const otpRoutes = require("./routes/otpRoutes");
 const hotelRoutes = require("./routes/hotelRoutes");
 
+
+
+
 app.use(cors());
 app.use(express.json());
-
-app.get("/", (req, res) => {
-  res.json({
-    success: true,
-    message: "StayEase API Running Successfully"
-  });
-});
 
 app.use("/api/auth", authRoutes);
 

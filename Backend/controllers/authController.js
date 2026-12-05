@@ -5,6 +5,8 @@ const jwt = require("jsonwebtoken");
 const env = require("../config/env");
 const Role = require("../models/Role");
 const Otp = require("../models/Otp");
+
+
 // Register User
 
 const registerUser = async (req, res, next) => {

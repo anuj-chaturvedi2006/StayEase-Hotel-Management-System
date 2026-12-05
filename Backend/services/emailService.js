@@ -1,25 +1,28 @@
 
-const { Resend } = require("resend");
+const nodemailer = require("nodemailer");
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: process.env.SMTP_EMAIL,
+    pass: process.env.SMTP_APP_PASSWORD,
+  },
+});
 
 const sendEmail = async ({ to, subject, html }) => {
   try {
-    const { data, error } = await resend.emails.send({
-      from: process.env.RESEND_FROM_EMAIL,
-      to: [to],
+    const info = await transporter.sendMail({
+      from: `"StayEase" <${process.env.SMTP_EMAIL}>`,
+      to,
       subject,
       html,
     });
 
-    if (error) {
-      console.error("Resend Error:", error);
-      throw new Error("Unable to send email");
-    }
+    console.log("Email sent successfully:", info.messageId);
 
-    return data;
+    return info;
   } catch (error) {
-    console.error("Email Sending Error:", error.message);
+    console.error("Email Sending Error:", error);
     throw new Error("Unable to send email");
   }
 };
