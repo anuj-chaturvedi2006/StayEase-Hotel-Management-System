@@ -11,8 +11,8 @@ const adminRoutes = require("./routes/adminRoutes");
 const roleRoutes = require("./routes/roleRoutes");
 const otpRoutes = require("./routes/otpRoutes");
 const hotelRoutes = require("./routes/hotelRoutes");
-
-
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const roomRoutes = require("./routes/roomRoutes");
 
 
 app.use(cors());
@@ -27,8 +27,8 @@ app.use("/api/roles", roleRoutes);
 
 app.use("/api/otp", otpRoutes);
 app.use("/api/hotels", hotelRoutes);
-
-
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/rooms", roomRoutes);
 
 
 
