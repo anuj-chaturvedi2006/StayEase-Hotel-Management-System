@@ -4,12 +4,18 @@ const router = express.Router();
 const {
   registerUser,
   loginUser,
+  changePassword,
 } = require("../controllers/authController");
 
-// POST: Customer Registration
+const authMiddleware = require("../middleware/authMiddleware");
+
+// Customer Registration
 router.post("/register", registerUser);
 
-// POST: User Login
+// User Login
 router.post("/login", loginUser);
+
+// Change Password (Protected Route)
+router.put("/change-password", authMiddleware, changePassword);
 
 module.exports = router;

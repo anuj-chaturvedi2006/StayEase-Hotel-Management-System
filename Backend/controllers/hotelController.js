@@ -1,7 +1,7 @@
 
 const Hotel = require("../models/Hotel");
 const sendResponse = require("../utils/apiResponse");
-
+const Activity = require("../models/Activity");
 // Create Hotel
 const createHotel = async (req, res, next) => {
   try {
@@ -57,6 +57,20 @@ const createHotel = async (req, res, next) => {
       createdBy: req.user._id,
     });
 
+// Save hotel creation activity
+try {
+  await Activity.create({
+    action: "Hotel Created",
+    description: `${req.user.name} created hotel ${hotel.hotelName}`,
+    performedBy: req.user._id,
+    entityType: "hotel",
+    entityId: hotel._id,
+  });
+} catch (activityError) {
+  console.error("Hotel Activity Error:", activityError);
+}
+
+
     return sendResponse(res, 201, "Hotel created successfully", hotel);
   } catch (error) {
     next(error);
@@ -64,9 +78,17 @@ const createHotel = async (req, res, next) => {
 };
 
 // Get All Hotels
+
 const getAllHotels = async (req, res, next) => {
   try {
-    const hotels = await Hotel.find()
+    let filter = {};
+
+    // Customer can only see active hotels
+    if (req.user.role === "customer") {
+      filter.status = "active";
+    }
+
+    const hotels = await Hotel.find(filter)
       .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
@@ -80,6 +102,7 @@ const getAllHotels = async (req, res, next) => {
     next(error);
   }
 };
+
 
 // Get Single Hotel
 const getHotelById = async (req, res, next) => {

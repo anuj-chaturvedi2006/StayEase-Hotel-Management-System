@@ -7,6 +7,7 @@ const authorizeRoles = (...allowedRoles) => {
     }
 
     const userRole = req.user.role?.roleName;
+// const userRole = req.user.role?.roleName;
 
     if (!userRole) {
       return sendResponse(res, 403, "User role not found");

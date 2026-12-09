@@ -25,7 +25,7 @@ router.post(
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist"),
+  authorizeRoles("super_admin", "manager", "receptionist", "customer"),
   getAllRooms
 );
 
@@ -33,7 +33,7 @@ router.get(
 router.get(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist"),
+  authorizeRoles("super_admin", "manager", "receptionist", "customer"),
   getRoomById
 );
 

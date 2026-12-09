@@ -25,17 +25,28 @@ router.post(
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist"),
+  authorizeRoles(
+    "super_admin",
+    "manager",
+    "receptionist",
+    "customer"
+  ),
+  getAllHotels
+);
+// Get Single Hotel
+
+router.get(
+  "/",
+  authMiddleware,
+  authorizeRoles(
+    "super_admin",
+    "manager",
+    "receptionist",
+    "customer"
+  ),
   getAllHotels
 );
 
-// Get Single Hotel
-router.get(
-  "/:id",
-  authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist"),
-  getHotelById
-);
 
 // Update Hotel - Super Admin only
 router.put(

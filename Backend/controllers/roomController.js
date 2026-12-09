@@ -2,7 +2,7 @@
 const Room = require("../models/Room");
 const Hotel = require("../models/Hotel");
 const sendResponse = require("../utils/apiResponse");
-
+const Activity=require("../models/Activity")
 // CREATE ROOM
 const createRoom = async (req, res, next) => {
   try {
@@ -54,7 +54,18 @@ const createRoom = async (req, res, next) => {
       amenities,
       createdBy: req.user._id,
     });
-
+// Save room creation activity
+try {
+  await Activity.create({
+    action: "Room Created",
+    description: `${req.user.name} created room ${room.roomNumber} in ${hotelExists.hotelName}`,
+    performedBy: req.user._id,
+    entityType: "room",
+    entityId: room._id,
+  });
+} catch (activityError) {
+  console.error("Room Activity Error:", activityError);
+}
     return sendResponse(res, 201, "Room created successfully", room);
   } catch (error) {
     next(error);
@@ -62,18 +73,43 @@ const createRoom = async (req, res, next) => {
 };
 
 // GET ALL ROOMS
+
+// GET ALL ROOMS
 const getAllRooms = async (req, res, next) => {
   try {
-    const rooms = await Room.find()
-      .populate("hotel", "hotelName hotelCode")
+    let filter = {};
+
+    // Customer can only see available and active rooms
+    if (req.user.role?.roleName === "customer") {
+      filter.status = "available";
+      filter.isActive = true;
+    }
+
+    const rooms = await Room.find(filter)
+      .populate({
+        path: "hotel",
+        select: "hotelName hotelCode status",
+      })
       .populate("createdBy", "name email")
       .sort({ createdAt: -1 });
 
-    return sendResponse(res, 200, "Rooms fetched successfully", rooms);
+    // For customers, remove rooms belonging to inactive hotels
+    const filteredRooms =
+      req.user.role?.roleName === "customer"
+        ? rooms.filter((room) => room.hotel?.status === "active")
+        : rooms;
+
+    return sendResponse(
+      res,
+      200,
+      "Rooms fetched successfully",
+      filteredRooms
+    );
   } catch (error) {
     next(error);
   }
 };
+
 
 // GET SINGLE ROOM
 const getRoomById = async (req, res, next) => {

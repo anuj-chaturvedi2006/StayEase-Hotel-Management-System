@@ -5,7 +5,7 @@ const jwt = require("jsonwebtoken");
 const env = require("../config/env");
 const Role = require("../models/Role");
 const Otp = require("../models/Otp");
-
+const Activity=require("../models/Activity")
 
 // Register User
 
@@ -71,6 +71,18 @@ const registerUser = async (req, res, next) => {
       isEmailVerified: true,
     });
 
+    // Save user registration activity
+try {
+  await Activity.create({
+    action: "User Registered",
+    description: `${user.name} registered a new customer account`,
+    performedBy: user._id,
+    entityType: "user",
+    entityId: user._id,
+  });
+} catch (activityError) {
+  console.error("User Activity Error:", activityError);
+}
     // Consume OTP after successful registration
     await Otp.deleteOne({ _id: verifiedOTP._id });
 
@@ -168,6 +180,71 @@ if (!user.isEmailVerified) {
   }
 };
 
+// Change Password
+const changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    // Required fields validation
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return sendResponse(res, 400, "All password fields are required");
+    }
+
+    // New password validation
+    if (newPassword.length < 8) {
+      return sendResponse(
+        res,
+        400,
+        "New password must be at least 8 characters"
+      );
+    }
+
+    if (newPassword !== confirmPassword) {
+      return sendResponse(
+        res,
+        400,
+        "New password and confirm password do not match"
+      );
+    }
+
+    if (currentPassword === newPassword) {
+      return sendResponse(
+        res,
+        400,
+        "New password must be different from current password"
+      );
+    }
+
+    // Find logged-in user
+    const user = await User.findById(req.user._id).select("+password");
+
+    if (!user) {
+      return sendResponse(res, 404, "User not found");
+    }
+
+    // Verify current password
+    const isPasswordMatch = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
+
+    if (!isPasswordMatch) {
+      return sendResponse(res, 400, "Current password is incorrect");
+    }
+
+    // Hash new password
+    user.password = await bcrypt.hash(newPassword, 12);
+
+    await user.save();
+
+    return sendResponse(res, 200, "Password changed successfully");
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
-  registerUser,loginUser
+  registerUser,
+  loginUser,
+  changePassword,
 };
