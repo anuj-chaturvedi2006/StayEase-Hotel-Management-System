@@ -6,6 +6,8 @@ const {
   getMyProfile,
   updateMyProfile,
   getAllCustomers,
+  getAllUsers,
+  updateUserStatus
 } = require("../controllers/userController");
 
 // Protected Profile Route
@@ -19,5 +21,22 @@ router.get(
   require("../middleware/roleMiddleware")("super_admin"),
   getAllCustomers
 );
+
+// Get All Users (Super Admin Only)
+router.get(
+  "/all",
+  authMiddleware,
+  require("../middleware/roleMiddleware")("super_admin"),
+  getAllUsers
+);
+
+
+router.patch(
+  "/:id/status",
+  authMiddleware,
+  require("../middleware/roleMiddleware")("super_admin"),
+  updateUserStatus
+);
+
 
 module.exports = router;

@@ -1,0 +1,1004 @@
+
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import api from "../../../lib/api";
+
+interface Hotel {
+  _id: string;
+  hotelName: string;
+  hotelCode: string;
+  description?: string;
+  contactPerson: string;
+  email: string;
+  phone: string;
+  address: {
+    street: string;
+    city: string;
+    state: string;
+    country?: string;
+    pincode: string;
+  };
+  facilities: string[];
+  totalFloors: number;
+  checkInTime?: string;
+  checkOutTime?: string;
+  status: "active" | "inactive" | "maintenance";
+  createdAt?: string;
+}
+
+interface HotelForm {
+  hotelName: string;
+  hotelCode: string;
+  description: string;
+  contactPerson: string;
+  email: string;
+  phone: string;
+  street: string;
+  city: string;
+  state: string;
+  country: string;
+  pincode: string;
+  facilities: string;
+  totalFloors: string;
+  checkInTime: string;
+  checkOutTime: string;
+  status: "active" | "inactive" | "maintenance";
+}
+
+const initialForm: HotelForm = {
+  hotelName: "",
+  hotelCode: "",
+  description: "",
+  contactPerson: "",
+  email: "",
+  phone: "",
+  street: "",
+  city: "",
+  state: "",
+  country: "India",
+  pincode: "",
+  facilities: "",
+  totalFloors: "1",
+  checkInTime: "12:00",
+  checkOutTime: "11:00",
+  status: "active",
+};
+
+export default function HotelsPage() {
+  const [hotels, setHotels] = useState<Hotel[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const [showModal, setShowModal] = useState(false);
+  const [editingHotel, setEditingHotel] = useState<Hotel | null>(null);
+  const [selectedHotel, setSelectedHotel] = useState<Hotel | null>(null);
+
+  const [form, setForm] = useState<HotelForm>(initialForm);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const getToken = () => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("token") || "";
+  };
+
+  const headers = () => ({
+    Authorization: `Bearer ${getToken()}`,
+  });
+
+  const fetchHotels = async () => {
+    try {
+      setLoading(true);
+
+      const response = await api.get("/hotels", {
+        headers: headers(),
+      });
+
+      const hotelData = response.data?.data;
+
+      setHotels(Array.isArray(hotelData) ? hotelData : []);
+    } catch (err: any) {
+      console.error("Fetch hotels error:", err);
+      setError(
+        err.response?.data?.message || "Unable to fetch hotels."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHotels();
+  }, []);
+
+  const filteredHotels = useMemo(() => {
+    return hotels.filter((hotel) => {
+      const searchText = search.toLowerCase();
+
+      const matchesSearch =
+        hotel.hotelName?.toLowerCase().includes(searchText) ||
+        hotel.hotelCode?.toLowerCase().includes(searchText) ||
+        hotel.address?.city?.toLowerCase().includes(searchText) ||
+        hotel.address?.state?.toLowerCase().includes(searchText);
+
+      const matchesStatus =
+        statusFilter === "all" || hotel.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [hotels, search, statusFilter]);
+
+  const totalHotels = hotels.length;
+  const activeHotels = hotels.filter(
+    (hotel) => hotel.status === "active"
+  ).length;
+  const inactiveHotels = hotels.filter(
+    (hotel) => hotel.status === "inactive"
+  ).length;
+  const maintenanceHotels = hotels.filter(
+    (hotel) => hotel.status === "maintenance"
+  ).length;
+
+  const openAddModal = () => {
+    setEditingHotel(null);
+    setForm(initialForm);
+    setError("");
+    setShowModal(true);
+  };
+
+  const openEditModal = (hotel: Hotel) => {
+    setEditingHotel(hotel);
+
+    setForm({
+      hotelName: hotel.hotelName || "",
+      hotelCode: hotel.hotelCode || "",
+      description: hotel.description || "",
+      contactPerson: hotel.contactPerson || "",
+      email: hotel.email || "",
+      phone: hotel.phone || "",
+      street: hotel.address?.street || "",
+      city: hotel.address?.city || "",
+      state: hotel.address?.state || "",
+      country: hotel.address?.country || "India",
+      pincode: hotel.address?.pincode || "",
+      facilities: hotel.facilities?.join(", ") || "",
+      totalFloors: String(hotel.totalFloors || 1),
+      checkInTime: hotel.checkInTime || "12:00",
+      checkOutTime: hotel.checkOutTime || "11:00",
+      status: hotel.status || "active",
+    });
+
+    setError("");
+    setShowModal(true);
+  };
+
+  const handleInputChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
+  ) => {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    if (
+      !form.hotelName.trim() ||
+      !form.hotelCode.trim() ||
+      !form.contactPerson.trim() ||
+      !form.email.trim() ||
+      !form.phone.trim() ||
+      !form.street.trim() ||
+      !form.city.trim() ||
+      !form.state.trim() ||
+      !form.pincode.trim() ||
+      !form.totalFloors
+    ) {
+      setError("Please fill all required fields.");
+      return;
+    }
+
+    const payload = {
+      hotelName: form.hotelName.trim(),
+      hotelCode: form.hotelCode.trim().toUpperCase(),
+      description: form.description,
+      contactPerson: form.contactPerson.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      address: {
+        street: form.street.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        country: form.country.trim(),
+        pincode: form.pincode.trim(),
+      },
+      facilities: form.facilities
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      totalFloors: Number(form.totalFloors),
+      checkInTime: form.checkInTime,
+      checkOutTime: form.checkOutTime,
+      ...(editingHotel ? { status: form.status } : {}),
+    };
+
+    try {
+      setSaving(true);
+
+      if (editingHotel) {
+        await api.put(
+          `/hotels/${editingHotel._id}`,
+          payload,
+          { headers: headers() }
+        );
+
+        setSuccess("Hotel updated successfully!");
+      } else {
+        await api.post("/hotels", payload, {
+          headers: headers(),
+        });
+
+        setSuccess("Hotel created successfully!");
+      }
+
+      setShowModal(false);
+      setEditingHotel(null);
+      setForm(initialForm);
+
+      await fetchHotels();
+    } catch (err: any) {
+      console.error("Save hotel error:", err);
+
+      setError(
+        err.response?.data?.message || "Unable to save hotel."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (hotel: Hotel) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${hotel.hotelName}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError("");
+      setSuccess("");
+
+      await api.delete(`/hotels/${hotel._id}`, {
+        headers: headers(),
+      });
+
+      setSuccess("Hotel deleted successfully!");
+
+      if (selectedHotel?._id === hotel._id) {
+        setSelectedHotel(null);
+      }
+
+      await fetchHotels();
+    } catch (err: any) {
+      console.error("Delete hotel error:", err);
+
+      setError(
+        err.response?.data?.message || "Unable to delete hotel."
+      );
+    }
+  };
+
+  const statusStyle = (status: string) => {
+    switch (status) {
+      case "active":
+        return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      case "inactive":
+        return "bg-gray-100 text-gray-600 border-gray-200";
+      case "maintenance":
+        return "bg-amber-50 text-amber-700 border-amber-200";
+      default:
+        return "bg-gray-100 text-gray-600 border-gray-200";
+    }
+  };
+
+  const closeModal = () => {
+    if (saving) return;
+
+    setShowModal(false);
+    setEditingHotel(null);
+    setError("");
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+      {/* Header */}
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="mb-2 text-sm font-medium text-indigo-600">
+            SUPER ADMIN / HOTELS
+          </p>
+
+          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+            Hotel Management
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Manage your hotels, hotel information and property status.
+          </p>
+        </div>
+
+        <button
+          onClick={openAddModal}
+          className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
+        >
+          + Add New Hotel
+        </button>
+      </div>
+
+      {/* Messages */}
+      {error && !showModal && (
+        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          {success}
+          <button
+            onClick={() => setSuccess("")}
+            className="font-bold"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Statistics */}
+      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            label: "Total Hotels",
+            value: totalHotels,
+            icon: "🏨",
+            color: "bg-indigo-50 text-indigo-600",
+          },
+          {
+            label: "Active Hotels",
+            value: activeHotels,
+            icon: "✓",
+            color: "bg-emerald-50 text-emerald-600",
+          },
+          {
+            label: "Inactive Hotels",
+            value: inactiveHotels,
+            icon: "⏸",
+            color: "bg-gray-100 text-gray-600",
+          },
+          {
+            label: "Under Maintenance",
+            value: maintenanceHotels,
+            icon: "🔧",
+            color: "bg-amber-50 text-amber-600",
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-slate-500">
+                  {item.label}
+                </p>
+
+                <h2 className="mt-3 text-3xl font-bold text-slate-900">
+                  {loading ? "—" : item.value}
+                </h2>
+              </div>
+
+              <div
+                className={`flex h-12 w-12 items-center justify-center rounded-xl text-xl ${item.color}`}
+              >
+                {item.icon}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Hotels Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              All Hotels
+            </h2>
+
+            <p className="mt-1 text-sm text-slate-500">
+              View and manage all registered hotels.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative">
+              <span className="absolute left-3 top-3 text-slate-400">
+                🔍
+              </span>
+
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search hotels..."
+                className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:w-64"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-indigo-500"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="maintenance">Maintenance</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[850px] text-left">
+            <thead className="bg-slate-50">
+              <tr className="text-xs uppercase tracking-wider text-slate-500">
+                <th className="px-6 py-4 font-semibold">Hotel</th>
+                <th className="px-6 py-4 font-semibold">Hotel Code</th>
+                <th className="px-6 py-4 font-semibold">Location</th>
+                <th className="px-6 py-4 font-semibold">Contact</th>
+                <th className="px-6 py-4 font-semibold">Floors</th>
+                <th className="px-6 py-4 font-semibold">Status</th>
+                <th className="px-6 py-4 text-right font-semibold">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-6 py-16 text-center text-slate-500"
+                  >
+                    <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
+                    Loading hotels...
+                  </td>
+                </tr>
+              ) : filteredHotels.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-6 py-16 text-center"
+                  >
+                    <div className="text-4xl">🏨</div>
+                    <p className="mt-3 font-semibold text-slate-800">
+                      No hotels found
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Try changing your search or add a new hotel.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                filteredHotels.map((hotel) => (
+                  <tr
+                    key={hotel._id}
+                    className="transition hover:bg-slate-50"
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xl">
+                          🏨
+                        </div>
+
+                        <div>
+                          <p className="font-semibold text-slate-800">
+                            {hotel.hotelName}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            {hotel.email}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                        {hotel.hotelCode}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <p className="text-sm font-medium text-slate-700">
+                        {hotel.address?.city || "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {hotel.address?.state || ""}
+                      </p>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <p className="text-sm text-slate-700">
+                        {hotel.contactPerson}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {hotel.phone}
+                      </p>
+                    </td>
+
+                    <td className="px-6 py-4 text-sm text-slate-700">
+                      {hotel.totalFloors}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <span
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${statusStyle(
+                          hotel.status
+                        )}`}
+                      >
+                        {hotel.status}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          title="View Details"
+                          onClick={() => setSelectedHotel(hotel)}
+                          className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100"
+                        >
+                          View
+                        </button>
+
+                        <button
+                          title="Edit Hotel"
+                          onClick={() => openEditModal(hotel)}
+                          className="rounded-lg border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-600 transition hover:bg-indigo-50"
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          title="Delete Hotel"
+                          onClick={() => handleDelete(hotel)}
+                          className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="border-t border-slate-100 px-6 py-4 text-sm text-slate-500">
+          Showing {filteredHotels.length} of {totalHotels} hotels
+        </div>
+      </div>
+
+      {/* Add / Edit Hotel Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6">
+          <div className="flex max-h-[95vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  {editingHotel ? "Edit Hotel" : "Add New Hotel"}
+                </h2>
+
+                <p className="mt-1 text-sm text-slate-500">
+                  Enter the hotel information below.
+                </p>
+              </div>
+
+              <button
+                onClick={closeModal}
+                className="rounded-lg px-3 py-2 text-xl text-slate-400 hover:bg-slate-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSubmit}
+              className="overflow-y-auto p-6"
+            >
+              {error && (
+                <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {error}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <FormField
+                  label="Hotel Name *"
+                  name="hotelName"
+                  value={form.hotelName}
+                  onChange={handleInputChange}
+                  placeholder="Enter hotel name"
+                />
+
+                <FormField
+                  label="Hotel Code *"
+                  name="hotelCode"
+                  value={form.hotelCode}
+                  onChange={handleInputChange}
+                  placeholder="e.g. STY002"
+                  disabled={!!editingHotel}
+                />
+
+                <FormField
+                  label="Contact Person *"
+                  name="contactPerson"
+                  value={form.contactPerson}
+                  onChange={handleInputChange}
+                  placeholder="Enter contact person"
+                />
+
+                <FormField
+                  label="Email Address *"
+                  name="email"
+                  value={form.email}
+                  onChange={handleInputChange}
+                  placeholder="hotel@example.com"
+                  type="email"
+                />
+
+                <FormField
+                  label="Phone Number *"
+                  name="phone"
+                  value={form.phone}
+                  onChange={handleInputChange}
+                  placeholder="Enter phone number"
+                />
+
+                <FormField
+                  label="Total Floors *"
+                  name="totalFloors"
+                  value={form.totalFloors}
+                  onChange={handleInputChange}
+                  type="number"
+                />
+
+                <div className="sm:col-span-2">
+                  <FormField
+                    label="Street Address *"
+                    name="street"
+                    value={form.street}
+                    onChange={handleInputChange}
+                    placeholder="Enter street address"
+                  />
+                </div>
+
+                <FormField
+                  label="City *"
+                  name="city"
+                  value={form.city}
+                  onChange={handleInputChange}
+                  placeholder="Jaipur"
+                />
+
+                <FormField
+                  label="State *"
+                  name="state"
+                  value={form.state}
+                  onChange={handleInputChange}
+                  placeholder="Rajasthan"
+                />
+
+                <FormField
+                  label="Country"
+                  name="country"
+                  value={form.country}
+                  onChange={handleInputChange}
+                />
+
+                <FormField
+                  label="Pincode *"
+                  name="pincode"
+                  value={form.pincode}
+                  onChange={handleInputChange}
+                  placeholder="302001"
+                />
+
+                <div className="sm:col-span-2">
+                  <label className="mb-2 block text-sm font-semibold text-slate-700">
+                    Description
+                  </label>
+
+                  <textarea
+                    name="description"
+                    value={form.description}
+                    onChange={handleInputChange}
+                    rows={3}
+                    placeholder="Describe your hotel..."
+                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <FormField
+                    label="Facilities"
+                    name="facilities"
+                    value={form.facilities}
+                    onChange={handleInputChange}
+                    placeholder="Wi-Fi, Parking, Restaurant, Swimming Pool"
+                  />
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    Separate facilities using commas.
+                  </p>
+                </div>
+
+                <FormField
+                  label="Check-in Time"
+                  name="checkInTime"
+                  value={form.checkInTime}
+                  onChange={handleInputChange}
+                  type="time"
+                />
+
+                <FormField
+                  label="Check-out Time"
+                  name="checkOutTime"
+                  value={form.checkOutTime}
+                  onChange={handleInputChange}
+                  type="time"
+                />
+
+                {editingHotel && (
+                  <div className="sm:col-span-2">
+                    <label className="mb-2 block text-sm font-semibold text-slate-700">
+                      Hotel Status
+                    </label>
+
+                    <select
+                      name="status"
+                      value={form.status}
+                      onChange={handleInputChange}
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
+                    >
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                      <option value="maintenance">Maintenance</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-7 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={saving}
+                  className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {saving
+                    ? "Saving..."
+                    : editingHotel
+                    ? "Update Hotel"
+                    : "Create Hotel"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Hotel Details Modal */}
+      {selectedHotel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6">
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-indigo-600 px-6 py-5 text-white">
+              <div>
+                <p className="text-sm text-indigo-100">
+                  HOTEL DETAILS
+                </p>
+                <h2 className="mt-1 text-xl font-bold">
+                  {selectedHotel.hotelName}
+                </h2>
+              </div>
+
+              <button
+                onClick={() => setSelectedHotel(null)}
+                className="rounded-lg px-3 py-2 text-xl hover:bg-indigo-500"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
+              <DetailItem
+                label="Hotel Code"
+                value={selectedHotel.hotelCode}
+              />
+              <DetailItem
+                label="Contact Person"
+                value={selectedHotel.contactPerson}
+              />
+              <DetailItem
+                label="Email"
+                value={selectedHotel.email}
+              />
+              <DetailItem
+                label="Phone"
+                value={selectedHotel.phone}
+              />
+              <DetailItem
+                label="City"
+                value={selectedHotel.address?.city}
+              />
+              <DetailItem
+                label="State"
+                value={selectedHotel.address?.state}
+              />
+              <DetailItem
+                label="Address"
+                value={`${selectedHotel.address?.street || ""}, ${selectedHotel.address?.pincode || ""}`}
+              />
+              <DetailItem
+                label="Total Floors"
+                value={String(selectedHotel.totalFloors)}
+              />
+              <DetailItem
+                label="Check-in"
+                value={selectedHotel.checkInTime}
+              />
+              <DetailItem
+                label="Check-out"
+                value={selectedHotel.checkOutTime}
+              />
+
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Status
+                </p>
+                <span
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${statusStyle(
+                    selectedHotel.status
+                  )}`}
+                >
+                  {selectedHotel.status}
+                </span>
+              </div>
+
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Facilities
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  {selectedHotel.facilities?.length ? (
+                    selectedHotel.facilities.map((facility) => (
+                      <span
+                        key={facility}
+                        className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700"
+                      >
+                        {facility}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-sm text-slate-400">
+                      No facilities added.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Description
+                </p>
+                <p className="text-sm leading-6 text-slate-600">
+                  {selectedHotel.description || "No description available."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-slate-100 p-5">
+              <button
+                onClick={() => setSelectedHotel(null)}
+                className="rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FormField({
+  label,
+  name,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  disabled = false,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  onChange: (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => void;
+  placeholder?: string;
+  type?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <div>
+      <label className="mb-2 block text-sm font-semibold text-slate-700">
+        {label}
+      </label>
+
+      <input
+        type={type}
+        name={name}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        disabled={disabled}
+        min={type === "number" ? 1 : undefined}
+        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100 disabled:text-slate-400"
+      />
+    </div>
+  );
+}
+
+function DetailItem({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        {label}
+      </p>
+      <p className="break-words text-sm font-medium text-slate-800">
+        {value || "—"}
+      </p>
+    </div>
+  );
+}
