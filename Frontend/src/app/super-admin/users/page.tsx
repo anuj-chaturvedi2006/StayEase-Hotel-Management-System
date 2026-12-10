@@ -18,6 +18,14 @@ interface User {
   createdAt: string;
 }
 
+interface Role {
+  _id: string;
+  roleName: string;
+  description: string;
+  isActive: boolean;
+  isSystemRole: boolean;
+}
+
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +34,10 @@ export default function UsersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [error, setError] = useState("");
+
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [assigningRole, setAssigningRole] = useState(false);
 
   const fetchUsers = async () => {
     try {
@@ -47,9 +59,25 @@ export default function UsersPage() {
       setLoading(false);
     }
   };
+  const fetchRoles = async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await api.get("/roles", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      setRoles(response.data.data || []);
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Unable to fetch roles");
+    }
+  };
 
   useEffect(() => {
     fetchUsers();
+    fetchRoles();
   }, []);
 
   const filteredUsers = useMemo(() => {
@@ -100,6 +128,54 @@ export default function UsersPage() {
       alert(err.response?.data?.message || "Unable to update user status");
     }
   };
+  const handleAssignRole = async () => {
+    if (!selectedUser || !selectedRoleId) {
+      alert("Please select a role");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to assign this role to ${selectedUser.name}?`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setAssigningRole(true);
+
+      const token = localStorage.getItem("token");
+
+      const response = await api.put(
+        `/roles/assign/${selectedUser._id}`,
+        { roleId: selectedRoleId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      alert(response.data.message || "Role assigned successfully");
+
+      await fetchUsers();
+
+      const assignedRole = roles.find((role) => role._id === selectedRoleId);
+
+      if (assignedRole) {
+        setSelectedUser({
+          ...selectedUser,
+          role: {
+            _id: assignedRole._id,
+            roleName: assignedRole.roleName,
+          },
+        });
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Unable to assign role");
+    } finally {
+      setAssigningRole(false);
+    }
+  };
 
   const totalActive = users.filter((user) => user.status === "active").length;
 
@@ -148,25 +224,14 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-7">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-ce nter sm:justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-blue-600 mb-1">
-            Super Admin / Users
-          </p>
-          <h1 className="text-3xl font-bold text-slate-800">
-            Users Management
-          </h1>
-          <p className="text-sm text-slate-500 mt-2">
-            Manage and monitor all registered users.
-          </p>
-        </div>
-
+      {/* Refresh Button */}
+      <div className="flex justify-end">
         <button
           onClick={fetchUsers}
-          className="px-5 py-3 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700 transition"
+          disabled={loading}
+          className="px-5 py-3 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700 disabled:opacity-50 transition"
         >
-          ↻ Refresh Users
+          {loading ? "Refreshing..." : "↻ Refresh Users"}
         </button>
       </div>
 
@@ -422,6 +487,44 @@ export default function UsersPage() {
                       : "Never logged in"
                   }
                 />
+              </div>
+
+              {/* Assign Role */}
+              <div className="border-t border-slate-200 pt-5">
+                <h3 className="font-bold text-slate-800 mb-3">
+                  Assign User Role
+                </h3>
+
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <select
+                    value={selectedRoleId}
+                    onChange={(e) => setSelectedRoleId(e.target.value)}
+                    className="flex-1 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Select Role</option>
+
+                    {roles
+                      .filter((role) => role.isActive)
+                      .map((role) => (
+                        <option key={role._id} value={role._id}>
+                          {formatRole(role.roleName)}
+                        </option>
+                      ))}
+                  </select>
+
+                  <button
+                    onClick={handleAssignRole}
+                    disabled={!selectedRoleId || assigningRole}
+                    className="px-5 py-3 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition"
+                  >
+                    {assigningRole ? "Assigning..." : "Assign Role"}
+                  </button>
+                </div>
+
+                <p className="text-xs text-slate-500 mt-2">
+                  Current Role:{" "}
+                  {formatRole(selectedUser.role?.roleName || "unknown")}
+                </p>
               </div>
 
               <div className="border-t border-slate-200 pt-5">

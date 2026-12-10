@@ -15,6 +15,8 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const roomRoutes = require("./routes/roomRoutes");
 const activityRoutes =require("./routes/activityRoutes")
 const bookingRoutes =require("./routes/bookingRoutes")
+const reportRoutes = require("./routes/reportRoutes");
+const settingRoutes=require("./routes/settingRoutes")
 app.use(cors());
 app.use(express.json());
 
@@ -25,12 +27,21 @@ app.use("/api/admin", adminRoutes);
 
 app.use("/api/roles", roleRoutes);
 
-app.use("/api/otp", otpRoutes);
+app.use("/api/otp", otpRoutes);   
 app.use("/api/hotels", hotelRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/rooms", roomRoutes);
 app.use("/api/activities", activityRoutes);
 app.use("/api/bookings",bookingRoutes)
+
+app.use("/api/reports", reportRoutes);
+app.use("/api/settings",settingRoutes)
+
+
+
+
+
+
 
 app.use(notFoundMiddleware);
 // Error Middleware (Always last)

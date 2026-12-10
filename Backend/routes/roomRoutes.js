@@ -3,7 +3,7 @@ const express = require("express");
 const router = express.Router();
 
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
 const {
   createRoom,
@@ -17,7 +17,7 @@ const {
 router.post(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin", "manager"),
+  authorizePermissions("room.create"),
   createRoom
 );
 
@@ -25,7 +25,7 @@ router.post(
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist", "customer"),
+  authorizePermissions("room.view"),
   getAllRooms
 );
 
@@ -33,7 +33,7 @@ router.get(
 router.get(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist", "customer"),
+  authorizePermissions("room.view"),
   getRoomById
 );
 
@@ -41,7 +41,7 @@ router.get(
 router.put(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin", "manager"),
+  authorizePermissions("room.update"),
   updateRoom
 );
 
@@ -49,7 +49,7 @@ router.put(
 router.delete(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("room.delete"),
   deleteRoom
 );
 

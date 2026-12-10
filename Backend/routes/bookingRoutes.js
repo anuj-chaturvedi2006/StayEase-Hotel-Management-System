@@ -3,53 +3,62 @@ const express = require("express");
 const router = express.Router();
 
 const {
-  createBooking,getAllBookings,getBookingById,getMyBookings,updateBookingStatus,cancelBooking
+  createBooking,
+  getAllBookings,
+  getBookingById,
+  getMyBookings,
+  updateBookingStatus,
+  cancelBooking,
 } = require("../controllers/bookingController");
 
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
 // Create Booking
 router.post(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "receptionist", "customer"),
+  authorizePermissions("booking.create"),
   createBooking
 );
-// Get All Bookings (Super Admin Only)
+
+// Get All Bookings
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("booking.manage"),
   getAllBookings
 );
 
+// Get Customer's Own Bookings
 router.get(
   "/my-bookings",
   authMiddleware,
-  authorizeRoles("customer"),
+  authorizePermissions("booking.view"),
   getMyBookings
 );
-// Get Booking By ID (Super Admin Only)
+
+// Get Booking By ID
 router.get(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin", "customer"),
+  authorizePermissions("booking.view"),
   getBookingById
 );
-// Update Booking Status (Super Admin / Manager)
+
+// Update Booking Status
 router.patch(
   "/:id/status",
   authMiddleware,
-  authorizeRoles("super_admin", "manager"),
+  authorizePermissions("booking.manage"),
   updateBookingStatus
 );
 
-// Cancel Booking (Super Admin / Manager)
+// Cancel Booking
 router.patch(
   "/:id/cancel",
   authMiddleware,
-  authorizeRoles("super_admin", "manager", "customer"),
+  authorizePermissions("booking.cancel"),
   cancelBooking
 );
 

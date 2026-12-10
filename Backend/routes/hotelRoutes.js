@@ -11,13 +11,13 @@ const {
 } = require("../controllers/hotelController");
 
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
-// Create Hotel - Super Admin only
+// Create Hotel
 router.post(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("hotel.create"),
   createHotel
 );
 
@@ -25,12 +25,7 @@ router.post(
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles(
-    "super_admin",
-    "manager",
-    "receptionist",
-    "customer"
-  ),
+  authorizePermissions("hotel.view"),
   getAllHotels
 );
 
@@ -38,28 +33,23 @@ router.get(
 router.get(
   "/:id",
   authMiddleware,
-  authorizeRoles(
-    "super_admin",
-    "manager",
-    "receptionist",
-    "customer"
-  ),
+  authorizePermissions("hotel.view"),
   getHotelById
 );
 
-// Update Hotel - Super Admin only
+// Update Hotel
 router.put(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("hotel.update"),
   updateHotel
 );
 
-// Delete Hotel - Super Admin only
+// Delete Hotel
 router.delete(
   "/:id",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("hotel.delete"),
   deleteHotel
 );
 

@@ -268,27 +268,7 @@ export default function RoomsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 bg-white px-5 py-6 sm:px-8 lg:flex-row lg:items-center">
-        <div>
-          <div className="mb-2 text-sm font-medium text-indigo-600">
-            Super Admin / Rooms
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Room Management
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage hotel rooms, availability and room information.
-          </p>
-        </div>
-
-        <button
-          onClick={openAddForm}
-          className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
-        >
-          + Add New Room
-        </button>
-      </div>
+    
 
       <main className="space-y-6 p-5 sm:p-8">
         {/* Statistics */}
@@ -319,22 +299,31 @@ export default function RoomsPage() {
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 p-5 sm:p-6">
             <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  All Rooms
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Showing {filteredRooms.length} of {rooms.length} rooms
-                </p>
-              </div>
+  <div>
+    <h2 className="text-lg font-bold text-slate-900">
+      All Rooms
+    </h2>
+    <p className="mt-1 text-sm text-slate-500">
+      Showing {filteredRooms.length} of {rooms.length} rooms
+    </p>
+  </div>
 
-              <button
-                onClick={fetchRooms}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
-              >
-                ↻ Refresh
-              </button>
-            </div>
+  <div className="flex flex-wrap gap-3">
+    <button
+      onClick={fetchRooms}
+      className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+    >
+      ↻ Refresh
+    </button>
+
+    <button
+      onClick={openAddForm}
+      className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-indigo-700"
+    >
+      + Add New Room
+    </button>
+  </div>
+</div>
 
             {/* Filters */}
             <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">

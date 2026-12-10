@@ -324,29 +324,16 @@ export default function HotelsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
-      {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="mb-2 text-sm font-medium text-indigo-600">
-            SUPER ADMIN / HOTELS
-          </p>
-
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-            Hotel Management
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Manage your hotels, hotel information and property status.
-          </p>
-        </div>
-
-        <button
-          onClick={openAddModal}
-          className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
-        >
-          + Add New Hotel
-        </button>
-      </div>
+     
+{/* Page Actions */}
+<div className="mb-8 flex justify-end">
+  <button
+    onClick={openAddModal}
+    className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
+  >
+    + Add New Hotel
+  </button>
+</div>
 
       {/* Messages */}
       {error && !showModal && (
