@@ -4,13 +4,13 @@ const router = express.Router();
 
 const { getReports } = require("../controllers/reportController");
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
 // Get Reports
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("report.view"),
   getReports
 );
 

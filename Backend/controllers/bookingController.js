@@ -3,6 +3,7 @@ const Booking = require("../models/Booking");
 const Hotel = require("../models/Hotel");
 const Room = require("../models/Room");
 const User = require("../models/User");
+const mongoose = require("mongoose");
 
 const sendResponse = require("../utils/apiResponse");
 const createBooking = async (req, res, next) => {
@@ -34,18 +35,29 @@ const createBooking = async (req, res, next) => {
     ) {
       return sendResponse(res, 400, "All required fields are required");
     }
-
+// Convert booking dates into Date objects
+const checkIn = new Date(checkInDate);
+const checkOut = new Date(checkOutDate);
     // Validate dates
-    const checkIn = new Date(checkInDate);
-    const checkOut = new Date(checkOutDate);
+ if (
+  Number.isNaN(checkIn.getTime()) ||
+  Number.isNaN(checkOut.getTime()) ||
+  checkOut <= checkIn
+) {
+  return sendResponse(res, 400, "Invalid check-in or check-out dates");
+}
 
-    if (
-      Number.isNaN(checkIn.getTime()) ||
-      Number.isNaN(checkOut.getTime()) ||
-      checkOut <= checkIn
-    ) {
-      return sendResponse(res, 400, "Invalid check-in or check-out dates");
-    }
+// Prevent past date bookings
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+
+if (checkIn < today) {
+  return sendResponse(
+    res,
+    400,
+    "Check-in date cannot be in the past"
+  );
+}
 
     if (!Number.isInteger(adults) || adults < 1) {
       return sendResponse(res, 400, "At least one adult is required");
@@ -77,11 +89,17 @@ const createBooking = async (req, res, next) => {
     }
 
     // Check customer
-    const customerExists = await User.findById(customerId);
+   // Check customer
+const customerExists = await User.findById(customerId)
+  .populate("role", "roleName");
 
-    if (!customerExists || customerExists.status !== "active") {
-      return sendResponse(res, 404, "Active customer not found");
-    }
+if (
+  !customerExists ||
+  customerExists.status !== "active" ||
+  customerExists.role?.roleName !== "customer"
+) {
+  return sendResponse(res, 400, "Valid active customer not found");
+}
 
     // Check guest capacity
     if (adults + childCount > roomExists.capacity) {
@@ -167,20 +185,48 @@ const getAllBookings = async (req, res, next) => {
 
     const filter = {};
 
-    // Booking Status Filter
-    if (bookingStatus) {
-      filter.bookingStatus = bookingStatus;
-    }
+  // Booking Status Validation
+const allowedBookingStatuses = [
+  "pending",
+  "confirmed",
+  "checked_in",
+  "checked_out",
+  "cancelled",
+];
 
-    // Payment Status Filter
-    if (paymentStatus) {
-      filter.paymentStatus = paymentStatus;
-    }
+if (bookingStatus) {
+  if (!allowedBookingStatuses.includes(bookingStatus)) {
+    return sendResponse(res, 400, "Invalid booking status filter");
+  }
+
+  filter.bookingStatus = bookingStatus;
+}
+
+// Payment Status Validation
+const allowedPaymentStatuses = [
+  "pending",
+  "paid",
+  "failed",
+  "refunded",
+];
+
+if (paymentStatus) {
+  if (!allowedPaymentStatuses.includes(paymentStatus)) {
+    return sendResponse(res, 400, "Invalid payment status filter");
+  }
+
+  filter.paymentStatus = paymentStatus;
+}
 
     // Hotel Filter
-    if (hotel) {
-      filter.hotel = hotel;
-    }
+   // Hotel ID Validation
+if (hotel) {
+  if (!mongoose.Types.ObjectId.isValid(hotel)) {
+    return sendResponse(res, 400, "Invalid hotel ID");
+  }
+
+  filter.hotel = hotel;
+}
 
     // Check-in Date Filter
     if (checkInFrom || checkInTo) {
@@ -207,6 +253,16 @@ const getAllBookings = async (req, res, next) => {
         filter.checkInDate.$lte = toDate;
       }
     }
+    if (checkInFrom && checkInTo) {
+  if (new Date(checkInTo) < new Date(checkInFrom)) {
+    return sendResponse(
+      res,
+      400,
+      "Check-in end date cannot be before start date"
+    );
+  }
+}
+
 
     // Customer Name / Email Search
     if (search && search.trim()) {
@@ -217,6 +273,8 @@ const getAllBookings = async (req, res, next) => {
         ],
       }).select("_id");
 
+
+
       const customerIds = matchingCustomers.map(
         (customer) => customer._id
       );
@@ -226,6 +284,14 @@ const getAllBookings = async (req, res, next) => {
         { customer: { $in: customerIds } },
       ];
     }
+    // Search validation
+if (search && search.trim().length > 100) {
+  return sendResponse(
+    res,
+    400,
+    "Search query cannot exceed 100 characters"
+  );
+}
 
     // Total matching bookings
     const totalBookings = await Booking.countDocuments(filter);
@@ -263,6 +329,10 @@ const getAllBookings = async (req, res, next) => {
 const getBookingById = async (req, res, next) => {
   try {
     const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+  return sendResponse(res, 400, "Invalid booking ID");
+}
 
     const booking = await Booking.findById(id)
       .populate("hotel", "hotelName hotelCode")
@@ -315,46 +385,112 @@ const getMyBookings = async (req, res, next) => {
 };
 
 // Update Booking Status
+
+// Update Booking Status
+
 const updateBookingStatus = async (req, res, next) => {
+  const session = await mongoose.startSession();
+
   try {
     const { id } = req.params;
     const { bookingStatus } = req.body;
 
-    const allowedStatuses = [
-      "pending",
-      "confirmed",
-      "checked_in",
-      "checked_out",
-      "cancelled",
-    ];
+    let result;
 
-    // Validate status
-    if (!bookingStatus || !allowedStatuses.includes(bookingStatus)) {
-      return sendResponse(res, 400, "Invalid booking status");
-    }
+    await session.withTransaction(async () => {
+      const booking = await Booking.findById(id).session(session);
 
-    // Find booking
-    const booking = await Booking.findById(id);
+      if (!booking) {
+        result = {
+          status: 404,
+          message: "Booking not found",
+        };
+        return;
+      }
 
-    if (!booking) {
-      return sendResponse(res, 404, "Booking not found");
-    }
+      // Allowed status transitions
+      const allowedTransitions = {
+        pending: ["confirmed"],
+        confirmed: ["checked_in"],
+        checked_in: ["checked_out"],
+        checked_out: [],
+        cancelled: [],
+      };
 
-    // Update status
-    booking.bookingStatus = bookingStatus;
+      const allowedNextStatuses =
+        allowedTransitions[booking.bookingStatus];
 
-    await booking.save();
+      if (
+        !allowedNextStatuses ||
+        !allowedNextStatuses.includes(bookingStatus)
+      ) {
+        result = {
+          status: 400,
+          message: `Cannot change booking status from ${booking.bookingStatus} to ${bookingStatus}`,
+        };
+        return;
+      }
+
+      // Find associated room
+      const room = await Room.findById(booking.room).session(session);
+
+      if (!room) {
+        result = {
+          status: 404,
+          message: "Associated room not found",
+        };
+        return;
+      }
+
+      // Check room availability before check-in
+      if (bookingStatus === "checked_in") {
+        if (room.status !== "available") {
+          result = {
+            status: 400,
+            message: `Cannot check in because room is currently ${room.status}`,
+          };
+          return;
+        }
+
+        room.status = "occupied";
+      }
+
+      // Make room available after checkout
+      if (bookingStatus === "checked_out") {
+        room.status = "available";
+      }
+
+      // Update booking
+      booking.bookingStatus = bookingStatus;
+
+      // Save both documents in the same transaction
+      await booking.save({ session });
+      await room.save({ session });
+
+      result = {
+        status: 200,
+        message: "Booking status updated successfully",
+        data: {
+          booking,
+          room,
+        },
+      };
+    });
 
     return sendResponse(
       res,
-      200,
-      "Booking status updated successfully",
-      booking
+      result.status,
+      result.message,
+      result.data
     );
   } catch (error) {
     next(error);
+  } finally {
+    await session.endSession();
   }
 };
+
+
 
 // Cancel Booking
 

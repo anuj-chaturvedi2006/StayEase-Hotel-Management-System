@@ -3,16 +3,17 @@ const express = require("express");
 const router = express.Router();
 
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
 const {
   getDashboardStats,
 } = require("../controllers/dashboardController");
 
+// Get Dashboard Statistics
 router.get(
   "/stats",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("dashboard.view"),
   getDashboardStats
 );
 

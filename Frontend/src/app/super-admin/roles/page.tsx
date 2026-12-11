@@ -65,6 +65,33 @@ const permissionGroups = [
       { label: "Update Profile", value: "profile.update" },
     ],
   },
+  { 
+  title: "User Management",
+  permissions: [
+    { label: "View All Users", value: "user.view" },
+    { label: "View Customers", value: "user.view_customers" },
+    { label: "Update User Status", value: "user.update_status" },
+  ],
+},
+{
+  title: "Activity Management",
+  permissions: [
+    { label: "View Recent Activities", value: "activity.view" },
+  ],
+},
+{
+  title: "Reports Management",
+  permissions: [
+    { label: "View Reports", value: "report.view" },
+  ],
+},
+{
+  title: "Settings Management",
+  permissions: [
+    { label: "View Settings", value: "settings.view" },
+    { label: "Update Settings", value: "settings.update" },
+  ],
+},
 ];
 
 const allPermissions = permissionGroups.flatMap((group) =>

@@ -4,13 +4,13 @@ const router = express.Router();
 
 const { getRecentActivities } = require("../controllers/activityController");
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
 // Get Recent Activities
 router.get(
   "/recent",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("activity.view"),
   getRecentActivities
 );
 

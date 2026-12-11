@@ -10,7 +10,11 @@ const getMyProfile = async (req, res, next) => {
       name: user.name,
       email: user.email,
       phone: user.phone,
-      role: user.role,
+     role: user.role
+  ? {
+      roleName: user.role.roleName,
+    }
+  : null,
       status: user.status,
       isEmailVerified: user.isEmailVerified,
       lastLogin: user.lastLogin,
@@ -45,7 +49,7 @@ const updateMyProfile = async (req, res, next) => {
         new: true,
         runValidators: true,
       }
-    ).select("-password");
+    ).select("name email phone role status isEmailVerified isPhoneVerified lastLogin createdAt");
 
     if (!updatedUser) {
       return sendResponse(res, 404, "User not found");

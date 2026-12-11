@@ -8,13 +8,13 @@ const {
 } = require("../controllers/settingController");
 
 const authMiddleware = require("../middleware/authMiddleware");
-const authorizeRoles = require("../middleware/roleMiddleware");
+const authorizePermissions = require("../middleware/permissionMiddleware");
 
 // Get Settings
 router.get(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("settings.view"),
   getSettings
 );
 
@@ -22,7 +22,7 @@ router.get(
 router.put(
   "/",
   authMiddleware,
-  authorizeRoles("super_admin"),
+  authorizePermissions("settings.update"),
   updateSettings
 );
 

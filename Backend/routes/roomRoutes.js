@@ -10,6 +10,7 @@ const {
   getAllRooms,
   getRoomById,
   updateRoom,
+  updateRoomStatus,
   deleteRoom,
 } = require("../controllers/roomController");
 
@@ -37,6 +38,13 @@ router.get(
   getRoomById
 );
 
+// Update Room Status
+router.patch(
+  "/:id/status",
+  authMiddleware,
+  authorizePermissions("room.update_status"),
+  updateRoomStatus
+);
 // Update Room
 router.put(
   "/:id",
@@ -52,5 +60,7 @@ router.delete(
   authorizePermissions("room.delete"),
   deleteRoom
 );
+
+
 
 module.exports = router;
