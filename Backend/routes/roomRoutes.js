@@ -23,12 +23,8 @@ router.post(
 );
 
 // Get All Rooms
-router.get(
-  "/",
-  authMiddleware,
-  authorizePermissions("room.view"),
-  getAllRooms
-);
+// Get All Rooms (Public)
+router.get("/", getAllRooms);
 
 // Get Single Room
 router.get(

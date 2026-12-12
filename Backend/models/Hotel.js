@@ -77,6 +77,32 @@ const hotelSchema = new mongoose.Schema(
       },
     ],
 
+    // Hotel Images (Cloudinary)
+    imageUrl: {
+      type: String,
+      default: "",
+    },
+
+    imagePublicId: {
+      type: String,
+      default: "",
+    },
+
+    // Additional Hotel Gallery Images
+    gallery: [
+      {
+        imageUrl: {
+          type: String,
+          required: true,
+        },
+        imagePublicId: {
+          type: String,
+          required: true,
+        },
+      },
+    ],
+
+
     totalFloors: {
       type: Number,
       required: true,

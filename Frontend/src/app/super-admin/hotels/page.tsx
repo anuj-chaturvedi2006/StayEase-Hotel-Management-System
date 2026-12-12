@@ -8,6 +8,8 @@ interface Hotel {
   _id: string;
   hotelName: string;
   hotelCode: string;
+   imageUrl?: string;
+  imagePublicId?: string;
   description?: string;
   contactPerson: string;
   email: string;
@@ -78,6 +80,8 @@ export default function HotelsPage() {
   const [selectedHotel, setSelectedHotel] = useState<Hotel | null>(null);
 
   const [form, setForm] = useState<HotelForm>(initialForm);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+const [imagePreview, setImagePreview] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -188,6 +192,27 @@ export default function HotelsPage() {
       [name]: value,
     }));
   };
+  const handleImageChange = (
+  e: React.ChangeEvent<HTMLInputElement>
+) => {
+  const file = e.target.files?.[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    setError("Please select a valid image.");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    setError("Image size must be less than 5 MB.");
+    return;
+  }
+
+  setSelectedImage(file);
+  setImagePreview(URL.createObjectURL(file));
+  setError("");
+};
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -235,31 +260,56 @@ export default function HotelsPage() {
       ...(editingHotel ? { status: form.status } : {}),
     };
 
+    const formData = new FormData();
+
+Object.entries(payload).forEach(([key, value]) => {
+  if (key === "address" || key === "facilities") {
+    formData.append(key, JSON.stringify(value));
+  } else {
+    formData.append(key, String(value));
+  }
+});
+
+if (selectedImage) {
+  formData.append("image", selectedImage);
+}
+
     try {
       setSaving(true);
 
       if (editingHotel) {
-        await api.put(
-          `/hotels/${editingHotel._id}`,
-          payload,
-          { headers: headers() }
-        );
+  await api.put(
+    `/hotels/${editingHotel._id}`,
+    formData,
+    {
+      headers: {
+        ...headers(),
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
 
-        setSuccess("Hotel updated successfully!");
-      } else {
-        await api.post("/hotels", payload, {
-          headers: headers(),
-        });
+  setSuccess("Hotel updated successfully!");
+} else {
+  await api.post("/hotels", formData, {
+    headers: {
+      ...headers(),
+      "Content-Type": "multipart/form-data",
+    },
+  });
 
-        setSuccess("Hotel created successfully!");
-      }
+  setSuccess("Hotel created successfully!");
+}
 
       setShowModal(false);
       setEditingHotel(null);
       setForm(initialForm);
+      setSelectedImage(null);
+setImagePreview("");
 
       await fetchHotels();
-    } catch (err: any) {
+    }
+     catch (err: any) {
       console.error("Save hotel error:", err);
 
       setError(
@@ -779,6 +829,50 @@ export default function HotelsPage() {
                   </div>
                 )}
               </div>
+              {/* Hotel Image Upload */}
+<div className="sm:col-span-2">
+  <label className="mb-2 block text-sm font-semibold text-slate-700">
+    Hotel Image
+  </label>
+
+  <input
+    type="file"
+    accept="image/png,image/jpeg,image/jpg,image/webp"
+    onChange={handleImageChange}
+    className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+  />
+
+  <p className="mt-1 text-xs text-slate-400">
+    JPG, PNG or WEBP. Maximum size: 5 MB.
+  </p>
+
+ {(imagePreview || editingHotel?.imageUrl) && (
+  <div className="mt-4">
+    <p className="mb-2 text-sm font-medium text-slate-600">
+      {imagePreview ? "New Image Preview" : "Current Hotel Image"}
+    </p>
+
+    <img
+      src={imagePreview || editingHotel?.imageUrl}
+      alt="Hotel Preview"
+      className="h-48 w-full rounded-xl border border-slate-200 object-cover sm:w-80"
+    />
+    {imagePreview && (
+  <button
+    type="button"
+    onClick={() => {
+      setSelectedImage(null);
+      setImagePreview("");
+    }}
+    className="mt-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+  >
+    Remove Selected Image
+  </button>
+)}
+  </div>
+)}
+  
+</div>
 
               <div className="mt-7 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
                 <button

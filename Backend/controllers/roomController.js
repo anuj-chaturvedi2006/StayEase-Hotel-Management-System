@@ -127,12 +127,16 @@ if (!allowedRoomTypes.includes(roomType.toLowerCase())) {
 // GET ALL ROOMS
 
 // GET ALL ROOMS
+
 const getAllRooms = async (req, res, next) => {
   try {
     let filter = {};
 
-    // Customer can only see available and active rooms
-    if (req.user.role?.roleName === "customer") {
+    const userRole = req.user?.role?.roleName;
+
+    // Public visitors and customers can see only
+    // available and active rooms
+    if (!req.user || userRole === "customer") {
       filter.status = "available";
       filter.isActive = true;
     }
@@ -144,24 +148,26 @@ const getAllRooms = async (req, res, next) => {
       })
       .sort({ createdAt: -1 });
 
-    // For customers, remove rooms belonging to inactive hotels
+    // Public visitors and customers can see rooms
+    // of active hotels only
     const filteredRooms =
-      req.user.role?.roleName === "customer"
-        ? rooms.filter((room) => room.hotel?.status === "active")
+      !req.user || userRole === "customer"
+        ? rooms.filter(
+            (room) => room.hotel?.status === "active"
+          )
         : rooms;
 
-        
-        let query = Room.find(filter)
-  .populate({
-    path: "hotel",
-    select: "hotelName hotelCode status",
-  });
-
-    return sendResponse(res, 200, "Rooms fetched successfully", filteredRooms);
+    return sendResponse(
+      res,
+      200,
+      "Rooms fetched successfully",
+      filteredRooms
+    );
   } catch (error) {
     next(error);
   }
 };
+
 
 // GET SINGLE ROOM
 
