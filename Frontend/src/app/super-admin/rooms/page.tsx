@@ -57,7 +57,11 @@ export default function RoomsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [hotelFilter, setHotelFilter] = useState("all");
 
-  const getToken = () => localStorage.getItem("token");
+  const getToken = () => {
+  if (typeof window === "undefined") return null;
+
+  return localStorage.getItem("token");
+};
 
   const config = {
     headers: {
@@ -675,100 +679,120 @@ export default function RoomsPage() {
       )}
 
       {/* Room Details Modal */}
-      {selectedRoom && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-slate-900 px-6 py-5 text-white">
-              <div>
-                <p className="text-xs text-slate-300">ROOM DETAILS</p>
-                <h2 className="mt-1 text-2xl font-bold">
-                  Room {selectedRoom.roomNumber}
-                </h2>
-              </div>
-              <button
-                onClick={() => setSelectedRoom(null)}
-                className="text-2xl text-slate-300 hover:text-white"
-              >
-                ×
-              </button>
+    
+{selectedRoom && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+    <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between bg-slate-900 px-6 py-5 text-white">
+        <div>
+          <p className="text-xs text-slate-300">ROOM DETAILS</p>
+          <h2 className="mt-1 text-2xl font-bold">
+            Room {selectedRoom.roomNumber}
+          </h2>
+        </div>
+
+        <button
+          onClick={() => setSelectedRoom(null)}
+          className="text-2xl text-slate-300 hover:text-white"
+        >
+          ×
+        </button>
+      </div>
+
+      {/* Scrollable Content */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6">
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-slate-500">Status</span>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyle(
+                selectedRoom.status
+              )}`}
+            >
+              {selectedRoom.status}
+            </span>
+          </div>
+
+          {[
+            ["Hotel", selectedRoom.hotel?.hotelName || "N/A"],
+            ["Hotel Code", selectedRoom.hotel?.hotelCode || "N/A"],
+            ["Room Type", selectedRoom.roomType],
+            ["Floor", selectedRoom.floor],
+            ["Capacity", `${selectedRoom.capacity} Guests`],
+            [
+              "Price / Night",
+              `₹${selectedRoom.pricePerNight.toLocaleString("en-IN")}`,
+            ],
+          ].map(([label, value]) => (
+            <div
+              key={label}
+              className="flex justify-between gap-4 border-b border-slate-100 pb-3 text-sm"
+            >
+              <span className="text-slate-500">{label}</span>
+              <span className="font-semibold capitalize text-slate-800">
+                {value}
+              </span>
             </div>
+          ))}
 
-            <div className="space-y-4 p-6">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-500">Status</span>
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyle(selectedRoom.status)}`}>
-                  {selectedRoom.status}
-                </span>
-              </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold text-slate-700">
+              Description
+            </p>
+            <p className="text-sm text-slate-500">
+              {selectedRoom.description || "No description available."}
+            </p>
+          </div>
 
-              {[
-                ["Hotel", selectedRoom.hotel?.hotelName || "N/A"],
-                ["Hotel Code", selectedRoom.hotel?.hotelCode || "N/A"],
-                ["Room Type", selectedRoom.roomType],
-                ["Floor", selectedRoom.floor],
-                ["Capacity", `${selectedRoom.capacity} Guests`],
-                ["Price / Night", `₹${selectedRoom.pricePerNight.toLocaleString("en-IN")}`],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex justify-between gap-4 border-b border-slate-100 pb-3 text-sm"
-                >
-                  <span className="text-slate-500">{label}</span>
-                  <span className="font-semibold capitalize text-slate-800">
-                    {value}
+          <div>
+            <p className="mb-2 text-sm font-semibold text-slate-700">
+              Amenities
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {selectedRoom.amenities?.length ? (
+                selectedRoom.amenities.map((item) => (
+                  <span
+                    key={item}
+                    className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700"
+                  >
+                    {item}
                   </span>
-                </div>
-              ))}
-
-              <div>
-                <p className="mb-2 text-sm font-semibold text-slate-700">
-                  Description
-                </p>
-                <p className="text-sm text-slate-500">
-                  {selectedRoom.description || "No description available."}
-                </p>
-              </div>
-
-              <div>
-                <p className="mb-2 text-sm font-semibold text-slate-700">
-                  Amenities
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {selectedRoom.amenities?.length ? (
-                    selectedRoom.amenities.map((item) => (
-                      <span
-                        key={item}
-                        className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700"
-                      >
-                        {item}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-sm text-slate-400">
-                      No amenities listed.
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 border-t border-slate-100 p-5">
-              <button
-                onClick={() => setSelectedRoom(null)}
-                className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => handleEdit(selectedRoom)}
-                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-              >
-                Edit Room
-              </button>
+                ))
+              ) : (
+                <span className="text-sm text-slate-400">
+                  No amenities listed.
+                </span>
+              )}
             </div>
           </div>
         </div>
-      )}
+      </div>
+
+      {/* Footer */}
+      <div className="flex shrink-0 justify-end gap-3 border-t border-slate-100 bg-white p-5">
+        <button
+          onClick={() => setSelectedRoom(null)}
+          className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600"
+        >
+          Close
+        </button>
+
+        <button
+          onClick={() => handleEdit(selectedRoom)}
+          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          Edit Room
+        </button>
+      </div>
+
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

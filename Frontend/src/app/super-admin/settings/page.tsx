@@ -201,13 +201,13 @@ export default function SettingsPage() {
                     System Name
                   </label>
                   <input
-                    value={settings.systemName}
-                    onChange={(e) =>
-                      handleSettingChange("systemName", e.target.value)
-                    }
-                    defaultValue="StayEase"
-                    className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-slate-200"
-                  />
+  type="text"
+  value={settings.systemName || ""}
+  onChange={(e) =>
+    handleSettingChange("systemName", e.target.value)
+  }
+  className="w-full rounded-xl border border-slate-300 px-4 py-3"
+/>
                 </div>
 
                 <div>

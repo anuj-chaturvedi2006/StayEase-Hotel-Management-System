@@ -9,7 +9,10 @@ const {
   updateHotel,
   uploadHotelGallery,
   deleteHotel,
+  deleteHotelGalleryImage,
+  reorderHotelGallery
 } = require("../controllers/hotelController");
+
 
 const authMiddleware = require("../middleware/authMiddleware");
 const authorizePermissions = require("../middleware/permissionMiddleware");
@@ -46,8 +49,24 @@ router.post(
   "/:id/gallery",
   authMiddleware,
   authorizePermissions("hotel.update"),
-  upload.array("images", 6),
+  (req, res, next) => {
+    upload.array("images", 6)(req, res, (error) => {
+      if (error) {
+        console.error("GALLERY MULTER/CLOUDINARY ERROR:", error);
+        return next(error);
+      }
+
+      next();
+    });
+  },
   uploadHotelGallery
+);
+
+router.delete(
+  "/:id/gallery/:imageId",
+  authMiddleware,
+  authorizePermissions("hotel.update"),
+  deleteHotelGalleryImage
 );
 
 // Delete Hotel
@@ -56,6 +75,13 @@ router.delete(
   authMiddleware,
   authorizePermissions("hotel.delete"),
   deleteHotel
+);
+// Reorder Hotel Gallery Images
+router.put(
+  "/:id/gallery/reorder",
+  authMiddleware,
+  authorizePermissions("hotel.update"),
+  reorderHotelGallery
 );
 
 module.exports = router;

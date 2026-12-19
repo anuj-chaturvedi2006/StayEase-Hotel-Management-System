@@ -36,6 +36,12 @@ interface DashboardStats {
 }
 
 export default function SuperAdminDashboard() {
+  // Component ke andar:
+const [currentYear, setCurrentYear] = useState<number | null>(null);
+
+useEffect(() => {
+  setCurrentYear(new Date().getFullYear());
+}, []);
   const [stats, setStats] = useState<DashboardStats>({
     totalHotels: 0,
     totalUsers: 0,
@@ -577,7 +583,7 @@ export default function SuperAdminDashboard() {
 
       {/* Footer */}
       <div className="border-t border-gray-200 pt-5 text-center text-xs text-gray-400">
-        © {new Date().getFullYear()} StayEase Hotel Management System
+       © {currentYear ?? ""}StayEase Hotel Management System
       </div>
 
     </div>

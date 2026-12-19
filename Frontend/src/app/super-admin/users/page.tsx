@@ -424,160 +424,176 @@ export default function UsersPage() {
       </div>
 
       {/* User Details Modal */}
-      {selectedUser && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
-            <div className="bg-slate-900 p-6 text-white flex justify-between items-center">
-              <div>
-                <h2 className="text-xl font-bold">User Details</h2>
-                <p className="text-sm text-slate-300 mt-1">
-                  Complete user information
-                </p>
-              </div>
+   
+{selectedUser && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4">
 
-              <button
-                onClick={() => setSelectedUser(null)}
-                className="text-2xl hover:text-red-300"
-              >
-                ×
-              </button>
-            </div>
+    {/* Modal Container */}
+    <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
 
-            <div className="p-6 space-y-5">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-2xl font-bold">
-                  {selectedUser.name?.charAt(0).toUpperCase()}
-                </div>
+      {/* Fixed Header */}
+      <div className="flex shrink-0 items-center justify-between bg-slate-900 p-6 text-white">
+        <div>
+          <h2 className="text-xl font-bold">User Details</h2>
+          <p className="mt-1 text-sm text-slate-300">
+            Complete user information
+          </p>
+        </div>
 
-                <div>
-                  <h3 className="text-lg font-bold text-slate-800">
-                    {selectedUser.name}
-                  </h3>
-                  <p className="text-sm text-slate-500">{selectedUser.email}</p>
-                </div>
-              </div>
+        <button
+          onClick={() => setSelectedUser(null)}
+          className="text-2xl hover:text-red-300"
+        >
+          ×
+        </button>
+      </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Detail label="Phone" value={selectedUser.phone} />
+      {/* Scrollable Content */}
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-6">
 
-                <Detail
-                  label="Role"
-                  value={formatRole(selectedUser.role?.roleName || "unknown")}
-                />
+        {/* User Profile */}
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-2xl font-bold text-blue-700">
+            {selectedUser.name?.charAt(0).toUpperCase()}
+          </div>
 
-                <Detail label="Status" value={selectedUser.status} />
-
-                <Detail
-                  label="Email Verified"
-                  value={selectedUser.isEmailVerified ? "Yes" : "No"}
-                />
-
-                <Detail
-                  label="Joined Date"
-                  value={new Date(selectedUser.createdAt).toLocaleDateString(
-                    "en-IN",
-                  )}
-                />
-
-                <Detail
-                  label="Last Login"
-                  value={
-                    selectedUser.lastLogin
-                      ? new Date(selectedUser.lastLogin).toLocaleString("en-IN")
-                      : "Never logged in"
-                  }
-                />
-              </div>
-
-              {/* Assign Role */}
-              <div className="border-t border-slate-200 pt-5">
-                <h3 className="font-bold text-slate-800 mb-3">
-                  Assign User Role
-                </h3>
-
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <select
-                    value={selectedRoleId}
-                    onChange={(e) => setSelectedRoleId(e.target.value)}
-                    className="flex-1 border border-slate-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">Select Role</option>
-
-                    {roles
-                      .filter((role) => role.isActive)
-                      .map((role) => (
-                        <option key={role._id} value={role._id}>
-                          {formatRole(role.roleName)}
-                        </option>
-                      ))}
-                  </select>
-
-                  <button
-                    onClick={handleAssignRole}
-                    disabled={!selectedRoleId || assigningRole}
-                    className="px-5 py-3 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition"
-                  >
-                    {assigningRole ? "Assigning..." : "Assign Role"}
-                  </button>
-                </div>
-
-                <p className="text-xs text-slate-500 mt-2">
-                  Current Role:{" "}
-                  {formatRole(selectedUser.role?.roleName || "unknown")}
-                </p>
-              </div>
-
-              <div className="border-t border-slate-200 pt-5">
-                <h3 className="font-bold text-slate-800 mb-3">
-                  Manage User Status
-                </h3>
-
-                <div className="flex flex-wrap gap-2">
-                  {selectedUser.status !== "active" && (
-                    <button
-                      onClick={() =>
-                        handleStatusChange(selectedUser._id, "active")
-                      }
-                      className="px-4 py-2 rounded-lg bg-green-100 text-green-700 text-sm font-semibold hover:bg-green-200"
-                    >
-                      Activate
-                    </button>
-                  )}
-
-                  {selectedUser.status !== "inactive" && (
-                    <button
-                      onClick={() =>
-                        handleStatusChange(selectedUser._id, "inactive")
-                      }
-                      className="px-4 py-2 rounded-lg bg-yellow-100 text-yellow-700 text-sm font-semibold hover:bg-yellow-200"
-                    >
-                      Deactivate
-                    </button>
-                  )}
-
-                  {selectedUser.status !== "blocked" && (
-                    <button
-                      onClick={() =>
-                        handleStatusChange(selectedUser._id, "blocked")
-                      }
-                      className="px-4 py-2 rounded-lg bg-red-100 text-red-700 text-sm font-semibold hover:bg-red-200"
-                    >
-                      Block User
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <button
-                onClick={() => setSelectedUser(null)}
-                className="w-full bg-slate-900 text-white py-3 rounded-xl font-semibold hover:bg-slate-700 transition"
-              >
-                Close Details
-              </button>
-            </div>
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold text-slate-800">
+              {selectedUser.name}
+            </h3>
+            <p className="break-all text-sm text-slate-500">
+              {selectedUser.email}
+            </p>
           </div>
         </div>
-      )}
+
+        {/* User Information */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Detail label="Phone" value={selectedUser.phone} />
+
+          <Detail
+            label="Role"
+            value={formatRole(selectedUser.role?.roleName || "unknown")}
+          />
+
+          <Detail label="Status" value={selectedUser.status} />
+
+          <Detail
+            label="Email Verified"
+            value={selectedUser.isEmailVerified ? "Yes" : "No"}
+          />
+
+          <Detail
+            label="Joined Date"
+            value={new Date(selectedUser.createdAt).toLocaleDateString("en-IN")}
+          />
+
+          <Detail
+            label="Last Login"
+            value={
+              selectedUser.lastLogin
+                ? new Date(selectedUser.lastLogin).toLocaleString("en-IN")
+                : "Never logged in"
+            }
+          />
+        </div>
+
+        {/* Assign Role */}
+        <div className="border-t border-slate-200 pt-5">
+          <h3 className="mb-3 font-bold text-slate-800">
+            Assign User Role
+          </h3>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <select
+              value={selectedRoleId}
+              onChange={(e) => setSelectedRoleId(e.target.value)}
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Select Role</option>
+
+              {roles
+                .filter((role) => role.isActive)
+                .map((role) => (
+                  <option key={role._id} value={role._id}>
+                    {formatRole(role.roleName)}
+                  </option>
+                ))}
+            </select>
+
+            <button
+              onClick={handleAssignRole}
+              disabled={!selectedRoleId || assigningRole}
+              className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+            >
+              {assigningRole ? "Assigning..." : "Assign Role"}
+            </button>
+          </div>
+
+          <p className="mt-2 text-xs text-slate-500">
+            Current Role:{" "}
+            {formatRole(selectedUser.role?.roleName || "unknown")}
+          </p>
+        </div>
+
+        {/* Manage User Status */}
+        <div className="border-t border-slate-200 pt-5">
+          <h3 className="mb-3 font-bold text-slate-800">
+            Manage User Status
+          </h3>
+
+          <div className="flex flex-wrap gap-2">
+            {selectedUser.status !== "active" && (
+              <button
+                onClick={() =>
+                  handleStatusChange(selectedUser._id, "active")
+                }
+                className="rounded-lg bg-green-100 px-4 py-2 text-sm font-semibold text-green-700 hover:bg-green-200"
+              >
+                Activate
+              </button>
+            )}
+
+            {selectedUser.status !== "inactive" && (
+              <button
+                onClick={() =>
+                  handleStatusChange(selectedUser._id, "inactive")
+                }
+                className="rounded-lg bg-yellow-100 px-4 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-200"
+              >
+                Deactivate
+              </button>
+            )}
+
+            {selectedUser.status !== "blocked" && (
+              <button
+                onClick={() =>
+                  handleStatusChange(selectedUser._id, "blocked")
+                }
+                className="rounded-lg bg-red-100 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-200"
+              >
+                Block User
+              </button>
+            )}
+          </div>
+        </div>
+
+      </div>
+
+      {/* Fixed Footer */}
+      <div className="shrink-0 border-t border-slate-200 bg-white p-4">
+        <button
+          onClick={() => setSelectedUser(null)}
+          className="w-full rounded-xl bg-slate-900 py-3 font-semibold text-white transition hover:bg-slate-700"
+        >
+          Close Details
+        </button>
+      </div>
+
+    </div>
+  </div>
+)}
+
     </div>
   );
 }

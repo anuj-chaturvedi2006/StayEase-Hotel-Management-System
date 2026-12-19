@@ -8,8 +8,13 @@ interface Hotel {
   _id: string;
   hotelName: string;
   hotelCode: string;
-   imageUrl?: string;
+  imageUrl?: string;
   imagePublicId?: string;
+  gallery?: {
+  _id: string;
+  imageUrl: string;
+  imagePublicId: string;
+}[];
   description?: string;
   contactPerson: string;
   email: string;
@@ -77,11 +82,18 @@ export default function HotelsPage() {
 
   const [showModal, setShowModal] = useState(false);
   const [editingHotel, setEditingHotel] = useState<Hotel | null>(null);
+  
   const [selectedHotel, setSelectedHotel] = useState<Hotel | null>(null);
 
   const [form, setForm] = useState<HotelForm>(initialForm);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
-const [imagePreview, setImagePreview] = useState("");
+  const [imagePreview, setImagePreview] = useState("");
+  const [galleryImages, setGalleryImages] = useState<File[]>([]);
+const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
+const [galleryUploading, setGalleryUploading] = useState(false);
+const [previewImageIndex, setPreviewImageIndex] = useState<number | null>(null);
+const [draggedGalleryIndex, setDraggedGalleryIndex] = useState<number | null>(null);
+const [galleryReordering, setGalleryReordering] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -118,6 +130,39 @@ const [imagePreview, setImagePreview] = useState("");
   useEffect(() => {
     fetchHotels();
   }, []);
+  useEffect(() => {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (previewImageIndex === null || !selectedHotel?.gallery?.length) {
+      return;
+    }
+
+    const totalImages = selectedHotel.gallery.length;
+
+    if (e.key === "ArrowRight") {
+      setPreviewImageIndex((prev) =>
+        prev === null ? null : (prev + 1) % totalImages
+      );
+    }
+
+    if (e.key === "ArrowLeft") {
+      setPreviewImageIndex((prev) =>
+        prev === null
+          ? null
+          : (prev - 1 + totalImages) % totalImages
+      );
+    }
+
+    if (e.key === "Escape") {
+      setPreviewImageIndex(null);
+    }
+  };
+
+  window.addEventListener("keydown", handleKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyDown);
+  };
+}, [previewImageIndex, selectedHotel]);
 
   const filteredHotels = useMemo(() => {
     return hotels.filter((hotel) => {
@@ -193,25 +238,204 @@ const [imagePreview, setImagePreview] = useState("");
     }));
   };
   const handleImageChange = (
-  e: React.ChangeEvent<HTMLInputElement>
-) => {
-  const file = e.target.files?.[0];
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
 
-  if (!file) return;
+    if (!file) return;
 
-  if (!file.type.startsWith("image/")) {
-    setError("Please select a valid image.");
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size must be less than 5 MB.");
+      return;
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+    setError("");
+  };
+
+const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const files = Array.from(e.target.files || []);
+
+  if (files.length === 0) return;
+
+  if (galleryImages.length + files.length > 6) {
+    setError("You can upload maximum 6 images.");
+    e.target.value = "";
     return;
   }
 
-  if (file.size > 5 * 1024 * 1024) {
-    setError("Image size must be less than 5 MB.");
+  const validFiles = files.filter(
+    (file) =>
+      ["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(
+        file.type
+      ) && file.size <= 5 * 1024 * 1024
+  );
+
+  if (validFiles.length !== files.length) {
+    setError("Only JPG, PNG, WEBP images up to 5MB are allowed.");
+    e.target.value = "";
     return;
   }
 
-  setSelectedImage(file);
-  setImagePreview(URL.createObjectURL(file));
   setError("");
+
+  setGalleryImages((prev) => [...prev, ...validFiles]);
+
+  setGalleryPreviews((prev) => [
+    ...prev,
+    ...validFiles.map((file) => URL.createObjectURL(file)),
+  ]);
+
+  e.target.value = "";
+};
+const handleGalleryUpload = async () => {
+  if (!selectedHotel) return;
+
+  if (galleryImages.length === 0) {
+    setError("Please select gallery images first.");
+    return;
+  }
+
+  try {
+    setGalleryUploading(true);
+    setError("");
+
+    const formData = new FormData();
+
+    galleryImages.forEach((image) => {
+      formData.append("images", image);
+    });
+
+    await api.post(
+      `/hotels/${selectedHotel._id}/gallery`,
+      formData,
+      {
+        headers: {
+          ...headers(),
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+
+    setSuccess("Gallery images uploaded successfully!");
+
+    setGalleryImages([]);
+    galleryPreviews.forEach((url) => URL.revokeObjectURL(url));
+    setGalleryPreviews([]);
+
+    await fetchHotels();
+
+    const response = await api.get(`/hotels/${selectedHotel._id}`, {
+      headers: headers(),
+    });
+
+    setSelectedHotel(response.data.data);
+} catch (error: any) {
+  
+  setError(
+    error.response?.data?.message || "Gallery upload failed."
+  );
+} finally {
+  setGalleryUploading(false);
+}
+};
+const handleDeleteGalleryImage = async (imageId: string) => {
+  if (!selectedHotel) return;
+
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this gallery image?"
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setError("");
+
+    await api.delete(
+      `/hotels/${selectedHotel._id}/gallery/${imageId}`,
+      {
+        headers: headers(),
+      }
+    );
+
+    setSuccess("Gallery image deleted successfully!");
+
+    await fetchHotels();
+
+    const response = await api.get(
+      `/hotels/${selectedHotel._id}`,
+      {
+        headers: headers(),
+      }
+    );
+
+    setSelectedHotel(response.data.data);
+  } catch (error: any) {
+    setError(
+      error.response?.data?.message ||
+        "Failed to delete gallery image."
+    );
+  }
+};
+const handleGalleryDrop = async (targetIndex: number) => {
+  if (
+    draggedGalleryIndex === null ||
+    draggedGalleryIndex === targetIndex ||
+    !selectedHotel ||
+    galleryReordering
+  ) {
+    setDraggedGalleryIndex(null);
+    return;
+  }
+
+  const oldGallery = [...(selectedHotel.gallery || [])];
+  const newGallery = [...oldGallery];
+
+  const [movedImage] = newGallery.splice(draggedGalleryIndex, 1);
+  newGallery.splice(targetIndex, 0, movedImage);
+
+  // Update UI immediately
+  setSelectedHotel({
+    ...selectedHotel,
+    gallery: newGallery,
+  });
+
+  setDraggedGalleryIndex(null);
+  setGalleryReordering(true);
+  setError("");
+
+  try {
+    await api.put(
+      `/hotels/${selectedHotel._id}/gallery/reorder`,
+      {
+        imageIds: newGallery.map((image) => image._id),
+      },
+      {
+        headers: headers(),
+      }
+    );
+
+    setSuccess("Gallery order updated successfully!");
+    await fetchHotels();
+  } catch (error: any) {
+    setSelectedHotel({
+      ...selectedHotel,
+      gallery: oldGallery,
+    });
+
+    setError(
+      error.response?.data?.message ||
+        "Failed to update gallery order."
+    );
+  } finally {
+    setGalleryReordering(false);
+  }
 };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -262,54 +486,54 @@ const [imagePreview, setImagePreview] = useState("");
 
     const formData = new FormData();
 
-Object.entries(payload).forEach(([key, value]) => {
-  if (key === "address" || key === "facilities") {
-    formData.append(key, JSON.stringify(value));
-  } else {
-    formData.append(key, String(value));
-  }
-});
+    Object.entries(payload).forEach(([key, value]) => {
+      if (key === "address" || key === "facilities") {
+        formData.append(key, JSON.stringify(value));
+      } else {
+        formData.append(key, String(value));
+      }
+    });
 
-if (selectedImage) {
-  formData.append("image", selectedImage);
-}
+    if (selectedImage) {
+      formData.append("image", selectedImage);
+    }
 
     try {
       setSaving(true);
 
       if (editingHotel) {
-  await api.put(
-    `/hotels/${editingHotel._id}`,
-    formData,
-    {
-      headers: {
-        ...headers(),
-        "Content-Type": "multipart/form-data",
-      },
-    }
-  );
+        await api.put(
+          `/hotels/${editingHotel._id}`,
+          formData,
+          {
+            headers: {
+              ...headers(),
+              "Content-Type": "multipart/form-data",
+            },
+          }
+        );
 
-  setSuccess("Hotel updated successfully!");
-} else {
-  await api.post("/hotels", formData, {
-    headers: {
-      ...headers(),
-      "Content-Type": "multipart/form-data",
-    },
-  });
+        setSuccess("Hotel updated successfully!");
+      } else {
+        await api.post("/hotels", formData, {
+          headers: {
+            ...headers(),
+            "Content-Type": "multipart/form-data",
+          },
+        });
 
-  setSuccess("Hotel created successfully!");
-}
+        setSuccess("Hotel created successfully!");
+      }
 
       setShowModal(false);
       setEditingHotel(null);
       setForm(initialForm);
       setSelectedImage(null);
-setImagePreview("");
+      setImagePreview("");
 
       await fetchHotels();
     }
-     catch (err: any) {
+    catch (err: any) {
       console.error("Save hotel error:", err);
 
       setError(
@@ -374,16 +598,16 @@ setImagePreview("");
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
-     
-{/* Page Actions */}
-<div className="mb-8 flex justify-end">
-  <button
-    onClick={openAddModal}
-    className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
-  >
-    + Add New Hotel
-  </button>
-</div>
+
+      {/* Page Actions */}
+      <div className="mb-8 flex justify-end">
+        <button
+          onClick={openAddModal}
+          className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700"
+        >
+          + Add New Hotel
+        </button>
+      </div>
 
       {/* Messages */}
       {error && !showModal && (
@@ -548,8 +772,18 @@ setImagePreview("");
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-xl">
-                          🏨
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-indigo-50">
+                          {hotel.imageUrl ? (
+                            <img
+                              src={hotel.imageUrl}
+                              alt={hotel.hotelName}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xl">
+                              🏨
+                            </div>
+                          )}
                         </div>
 
                         <div>
@@ -830,49 +1064,49 @@ setImagePreview("");
                 )}
               </div>
               {/* Hotel Image Upload */}
-<div className="sm:col-span-2">
-  <label className="mb-2 block text-sm font-semibold text-slate-700">
-    Hotel Image
-  </label>
+              <div className="sm:col-span-2">
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Hotel Image
+                </label>
 
-  <input
-    type="file"
-    accept="image/png,image/jpeg,image/jpg,image/webp"
-    onChange={handleImageChange}
-    className="w-full rounded-xl border border-slate-200 p-3 text-sm"
-  />
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
+                  onChange={handleImageChange}
+                  className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+                />
 
-  <p className="mt-1 text-xs text-slate-400">
-    JPG, PNG or WEBP. Maximum size: 5 MB.
-  </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  JPG, PNG or WEBP. Maximum size: 5 MB.
+                </p>
 
- {(imagePreview || editingHotel?.imageUrl) && (
-  <div className="mt-4">
-    <p className="mb-2 text-sm font-medium text-slate-600">
-      {imagePreview ? "New Image Preview" : "Current Hotel Image"}
-    </p>
+                {(imagePreview || editingHotel?.imageUrl) && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-sm font-medium text-slate-600">
+                      {imagePreview ? "New Image Preview" : "Current Hotel Image"}
+                    </p>
 
-    <img
-      src={imagePreview || editingHotel?.imageUrl}
-      alt="Hotel Preview"
-      className="h-48 w-full rounded-xl border border-slate-200 object-cover sm:w-80"
-    />
-    {imagePreview && (
-  <button
-    type="button"
-    onClick={() => {
-      setSelectedImage(null);
-      setImagePreview("");
-    }}
-    className="mt-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
-  >
-    Remove Selected Image
-  </button>
-)}
-  </div>
-)}
-  
-</div>
+                    <img
+                      src={imagePreview || editingHotel?.imageUrl}
+                      alt="Hotel Preview"
+                      className="h-48 w-full rounded-xl border border-slate-200 object-cover sm:w-80"
+                    />
+                    {imagePreview && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedImage(null);
+                          setImagePreview("");
+                        }}
+                        className="mt-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+                      >
+                        Remove Selected Image
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              </div>
 
               <div className="mt-7 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
                 <button
@@ -892,8 +1126,8 @@ setImagePreview("");
                   {saving
                     ? "Saving..."
                     : editingHotel
-                    ? "Update Hotel"
-                    : "Create Hotel"}
+                      ? "Update Hotel"
+                      : "Create Hotel"}
                 </button>
               </div>
             </form>
@@ -901,127 +1135,402 @@ setImagePreview("");
         </div>
       )}
 
-      {/* Hotel Details Modal */}
-      {selectedHotel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6">
-          <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-indigo-600 px-6 py-5 text-white">
-              <div>
-                <p className="text-sm text-indigo-100">
-                  HOTEL DETAILS
-                </p>
-                <h2 className="mt-1 text-xl font-bold">
-                  {selectedHotel.hotelName}
-                </h2>
-              </div>
+   
+{/* Hotel Details Modal */}
+{selectedHotel && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6">
 
-              <button
-                onClick={() => setSelectedHotel(null)}
-                className="rounded-lg px-3 py-2 text-xl hover:bg-indigo-500"
-              >
-                ✕
-              </button>
+    {/* Modal Container */}
+    <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+
+      {/* Fixed Header */}
+      <div className="flex shrink-0 items-center justify-between bg-indigo-600 px-6 py-5 text-white">
+        <div>
+          <p className="text-sm text-indigo-100">
+            HOTEL DETAILS
+          </p>
+          <h2 className="mt-1 text-xl font-bold">
+            {selectedHotel.hotelName}
+          </h2>
+        </div>
+
+        <button
+          onClick={() => setSelectedHotel(null)}
+          className="rounded-lg px-3 py-2 text-xl hover:bg-indigo-500"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Scrollable Main Content */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+
+        {/* Main Hotel Image */}
+        <div className="px-6 pt-6">
+          {selectedHotel.imageUrl ? (
+            <img
+              src={selectedHotel.imageUrl}
+              alt={selectedHotel.hotelName}
+              className="h-64 w-full rounded-xl object-cover"
+            />
+          ) : (
+            <div className="flex h-48 w-full items-center justify-center rounded-xl bg-indigo-50 text-5xl">
+              🏨
             </div>
+          )}
+        </div>
 
-            <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
-              <DetailItem
-                label="Hotel Code"
-                value={selectedHotel.hotelCode}
-              />
-              <DetailItem
-                label="Contact Person"
-                value={selectedHotel.contactPerson}
-              />
-              <DetailItem
-                label="Email"
-                value={selectedHotel.email}
-              />
-              <DetailItem
-                label="Phone"
-                value={selectedHotel.phone}
-              />
-              <DetailItem
-                label="City"
-                value={selectedHotel.address?.city}
-              />
-              <DetailItem
-                label="State"
-                value={selectedHotel.address?.state}
-              />
-              <DetailItem
-                label="Address"
-                value={`${selectedHotel.address?.street || ""}, ${selectedHotel.address?.pincode || ""}`}
-              />
-              <DetailItem
-                label="Total Floors"
-                value={String(selectedHotel.totalFloors)}
-              />
-              <DetailItem
-                label="Check-in"
-                value={selectedHotel.checkInTime}
-              />
-              <DetailItem
-                label="Check-out"
-                value={selectedHotel.checkOutTime}
-              />
+        {/* Hotel Gallery */}
+        {galleryReordering && (
+          <p className="px-6 pt-3 text-xs font-medium text-indigo-600">
+            Saving gallery order...
+          </p>
+        )}
 
-              <div className="sm:col-span-2">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Status
-                </p>
-                <span
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${statusStyle(
-                    selectedHotel.status
-                  )}`}
+        {selectedHotel.gallery && selectedHotel.gallery.length > 0 && (
+          <div className="px-6 pt-5">
+            <h3 className="mb-3 text-sm font-bold text-slate-800">
+              Hotel Gallery ({selectedHotel.gallery.length})
+            </h3>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {selectedHotel.gallery.map((image, index) => (
+                <div
+                  key={image._id}
+                  draggable={!galleryReordering}
+                  onDragStart={() => setDraggedGalleryIndex(index)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => handleGalleryDrop(index)}
+                  onDragEnd={() => setDraggedGalleryIndex(null)}
+                  className={`group relative cursor-grab rounded-xl transition ${
+                    draggedGalleryIndex === index
+                      ? "scale-95 opacity-40"
+                      : "opacity-100"
+                  }`}
                 >
-                  {selectedHotel.status}
-                </span>
-              </div>
+                  <div className="absolute left-2 top-2 z-10 rounded-lg bg-black/60 px-2 py-1 text-xs text-white">
+                    ⠿ Drag
+                  </div>
 
-              <div className="sm:col-span-2">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Facilities
-                </p>
+                  <img
+                    src={image.imageUrl}
+                    alt={`${selectedHotel.hotelName} Gallery ${index + 1}`}
+                    onClick={() => setPreviewImageIndex(index)}
+                    className="h-28 w-full cursor-pointer rounded-xl border border-slate-200 object-cover transition hover:scale-[1.02]"
+                  />
 
-                <div className="flex flex-wrap gap-2">
-                  {selectedHotel.facilities?.length ? (
-                    selectedHotel.facilities.map((facility) => (
-                      <span
-                        key={facility}
-                        className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700"
-                      >
-                        {facility}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-sm text-slate-400">
-                      No facilities added.
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteGalleryImage(image._id)}
+                    className="absolute right-2 top-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow hover:bg-red-700"
+                  >
+                    Delete
+                  </button>
                 </div>
-              </div>
-
-              <div className="sm:col-span-2">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Description
-                </p>
-                <p className="text-sm leading-6 text-slate-600">
-                  {selectedHotel.description || "No description available."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end border-t border-slate-100 p-5">
-              <button
-                onClick={() => setSelectedHotel(null)}
-                className="rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
-              >
-                Close
-              </button>
+              ))}
             </div>
           </div>
+        )}
+
+        {/* Upload Hotel Gallery */}
+        <div className="border-t border-slate-200 px-6 py-5">
+          <h3 className="mb-3 text-sm font-bold text-slate-800">
+            Upload Gallery Images
+          </h3>
+
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={handleGalleryChange}
+            className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+          />
+
+          {galleryPreviews.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-3 text-sm font-medium text-slate-600">
+                Selected Images ({galleryPreviews.length})
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {galleryPreviews.map((preview, index) => (
+                  <img
+                    key={index}
+                    src={preview}
+                    alt={`Gallery Preview ${index + 1}`}
+                    className="h-28 w-full rounded-xl border border-slate-200 object-cover"
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleGalleryUpload}
+            disabled={galleryUploading || galleryImages.length === 0}
+            className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {galleryUploading
+              ? "Uploading..."
+              : "Upload Gallery Images"}
+          </button>
         </div>
+
+        {/* Hotel Information */}
+        <div className="grid grid-cols-1 gap-5 p-6 sm:grid-cols-2">
+          <DetailItem
+            label="Hotel Code"
+            value={selectedHotel.hotelCode}
+          />
+
+          <DetailItem
+            label="Contact Person"
+            value={selectedHotel.contactPerson}
+          />
+
+          <DetailItem
+            label="Email"
+            value={selectedHotel.email}
+          />
+
+          <DetailItem
+            label="Phone"
+            value={selectedHotel.phone}
+          />
+
+          <DetailItem
+            label="City"
+            value={selectedHotel.address?.city}
+          />
+
+          <DetailItem
+            label="State"
+            value={selectedHotel.address?.state}
+          />
+
+          <DetailItem
+            label="Address"
+            value={`${selectedHotel.address?.street || ""}, ${selectedHotel.address?.pincode || ""}`}
+          />
+
+          <DetailItem
+            label="Total Floors"
+            value={String(selectedHotel.totalFloors)}
+          />
+
+          <DetailItem
+            label="Check-in"
+            value={selectedHotel.checkInTime}
+          />
+
+          <DetailItem
+            label="Check-out"
+            value={selectedHotel.checkOutTime}
+          />
+
+          {/* Status */}
+          <div className="sm:col-span-2">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Status
+            </p>
+
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize ${statusStyle(
+                selectedHotel.status
+              )}`}
+            >
+              {selectedHotel.status}
+            </span>
+          </div>
+
+          {/* Facilities */}
+          <div className="sm:col-span-2">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Facilities
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {selectedHotel.facilities?.length ? (
+                selectedHotel.facilities.map((facility) => (
+                  <span
+                    key={facility}
+                    className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700"
+                  >
+                    {facility}
+                  </span>
+                ))
+              ) : (
+                <span className="text-sm text-slate-400">
+                  No facilities added.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="sm:col-span-2">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Description
+            </p>
+
+            <p className="text-sm leading-6 text-slate-600">
+              {selectedHotel.description || "No description available."}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Fixed Footer */}
+      <div className="flex shrink-0 justify-end border-t border-slate-100 bg-white p-5">
+        <button
+          onClick={() => setSelectedHotel(null)}
+          className="rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+        >
+          Close
+        </button>
+      </div>
+
+    </div>
+  </div>
+)}
+
+
+{/* Gallery Image Lightbox */}
+{previewImageIndex !== null &&
+  selectedHotel?.gallery &&
+  selectedHotel.gallery.length > 0 && (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
+      onClick={() => setPreviewImageIndex(null)}
+    >
+      {/* Close Button */}
+      <button
+        type="button"
+        onClick={() => setPreviewImageIndex(null)}
+        className="absolute right-5 top-5 z-10 rounded-full bg-white/20 px-4 py-2 text-2xl text-white hover:bg-white/30"
+      >
+        ×
+      </button>
+
+      {/* Previous Button */}
+      {selectedHotel.gallery.length > 1 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreviewImageIndex((prev) =>
+              prev === 0
+                ? selectedHotel.gallery!.length - 1
+                : prev! - 1
+            );
+          }}
+          className="absolute left-4 z-10 rounded-full bg-white/20 px-4 py-3 text-2xl text-white hover:bg-white/40"
+        >
+          ❮
+        </button>
       )}
+
+      {/* Preview Image */}
+      <img
+        src={selectedHotel.gallery[previewImageIndex].imageUrl}
+        alt="Full Gallery Preview"
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl"
+      />
+
+      {/* Next Button */}
+      {selectedHotel.gallery.length > 1 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreviewImageIndex((prev) =>
+              prev === selectedHotel.gallery!.length - 1
+                ? 0
+                : prev! + 1
+            );
+          }}
+          className="absolute right-4 z-10 rounded-full bg-white/20 px-4 py-3 text-2xl text-white hover:bg-white/40"
+        >
+          ❯
+        </button>
+      )}
+
+      {/* Image Counter */}
+      <div className="absolute bottom-5 rounded-full bg-white/20 px-4 py-2 text-sm font-semibold text-white">
+        {previewImageIndex + 1} / {selectedHotel.gallery.length}
+      </div>
+    </div>
+  )}
+{previewImageIndex !== null &&
+  selectedHotel?.gallery &&
+  selectedHotel.gallery.length > 0 && (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
+      onClick={() => setPreviewImageIndex(null)}
+    >
+      {/* Close Button */}
+      <button
+        type="button"
+        onClick={() => setPreviewImageIndex(null)}
+        className="absolute right-5 top-5 z-10 rounded-full bg-white/20 px-4 py-2 text-2xl text-white hover:bg-white/30"
+      >
+        ×
+      </button>
+
+      {/* Previous Button */}
+      {selectedHotel.gallery.length > 1 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreviewImageIndex((prev) =>
+              prev === 0
+                ? selectedHotel.gallery!.length - 1
+                : prev! - 1
+            );
+          }}
+          className="absolute left-4 z-10 rounded-full bg-white/20 px-4 py-3 text-2xl text-white hover:bg-white/40"
+        >
+          ❮
+        </button>
+      )}
+
+      {/* Preview Image */}
+      <img
+        src={selectedHotel.gallery[previewImageIndex].imageUrl}
+        alt="Full Gallery Preview"
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl"
+      />
+
+      {/* Next Button */}
+      {selectedHotel.gallery.length > 1 && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreviewImageIndex((prev) =>
+              prev === selectedHotel.gallery!.length - 1
+                ? 0
+                : prev! + 1
+            );
+          }}
+          className="absolute right-4 z-10 rounded-full bg-white/20 px-4 py-3 text-2xl text-white hover:bg-white/40"
+        >
+          ❯
+        </button>
+      )}
+
+      {/* Image Counter */}
+      <div className="absolute bottom-5 rounded-full bg-white/20 px-4 py-2 text-sm font-semibold text-white">
+        {previewImageIndex + 1} / {selectedHotel.gallery.length}
+      </div>
+    </div>
+  )}
+
+
     </div>
   );
 }

@@ -282,7 +282,7 @@ const uploadHotelGallery = async (req, res, next) => {
       imagePublicId: file.filename,
     }));
 
-    hotel.gallery.push(...galleryImages);
+    hotel.gallery = [...(hotel.gallery || []), ...galleryImages];
 
     await hotel.save();
 
@@ -292,11 +292,96 @@ const uploadHotelGallery = async (req, res, next) => {
       "Hotel gallery images uploaded successfully",
       hotel.gallery
     );
+} catch (error) {
+  next(error);
+}
+};
+
+const deleteHotelGalleryImage = async (req, res, next) => {
+  try {
+    const { id, imageId } = req.params;
+
+    const hotel = await Hotel.findById(id);
+
+    if (!hotel) {
+      return sendResponse(res, 404, "Hotel not found");
+    }
+
+    const image = hotel.gallery.id(imageId);
+
+    if (!image) {
+      return sendResponse(res, 404, "Gallery image not found");
+    }
+
+    // Delete image from Cloudinary
+    await cloudinary.uploader.destroy(image.imagePublicId);
+
+    // Delete image from MongoDB
+    hotel.gallery.pull(imageId);
+
+    await hotel.save();
+
+    return sendResponse(
+      res,
+      200,
+      "Gallery image deleted successfully",
+      hotel
+    );
   } catch (error) {
     next(error);
   }
 };
+const reorderHotelGallery = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { imageIds } = req.body;
 
+    const hotel = await Hotel.findById(id);
+
+    if (!hotel) {
+      return sendResponse(res, 404, "Hotel not found");
+    }
+
+    if (!Array.isArray(imageIds)) {
+      return sendResponse(res, 400, "Image IDs must be an array");
+    }
+
+    if (
+      imageIds.length !== hotel.gallery.length ||
+      new Set(imageIds).size !== imageIds.length
+    ) {
+      return sendResponse(res, 400, "Invalid gallery image order");
+    }
+
+    const galleryMap = new Map(
+      hotel.gallery.map((image) => [
+        image._id.toString(),
+        image,
+      ])
+    );
+
+    const reorderedGallery = imageIds.map((imageId) =>
+      galleryMap.get(imageId)
+    );
+
+    if (reorderedGallery.some((image) => !image)) {
+      return sendResponse(res, 400, "Invalid gallery image ID");
+    }
+
+    hotel.gallery = reorderedGallery;
+
+    await hotel.save();
+
+    return sendResponse(
+      res,
+      200,
+      "Hotel gallery reordered successfully",
+      hotel
+    );
+  } catch (error) {
+    next(error);
+  }
+};
 
 
 module.exports = {
@@ -305,5 +390,7 @@ module.exports = {
   getHotelById,
   updateHotel,
   deleteHotel,
-  uploadHotelGallery
+  uploadHotelGallery,
+  deleteHotelGalleryImage,
+  reorderHotelGallery
 };
