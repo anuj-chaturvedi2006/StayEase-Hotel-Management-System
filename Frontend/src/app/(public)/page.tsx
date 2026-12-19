@@ -115,6 +115,7 @@ export default function Home() {
       {/* Featured Hotels Section */}
 <FeaturedHotels />
 
+
       {/* Welcome Section */}
       <section className="max-w-7xl mx-auto px-6 md:px-10 py-24">
         <div className="grid md:grid-cols-2 gap-14 items-center">

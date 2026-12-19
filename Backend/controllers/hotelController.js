@@ -131,6 +131,23 @@ const getAllHotels = async (req, res, next) => {
 };
 
 
+const getCustomerHotels = async (req, res, next) => {
+  try {
+    const hotels = await Hotel.find({ status: "active" })
+      .populate("createdBy", "name email")
+      .sort({ createdAt: -1 });
+
+    return sendResponse(
+      res,
+      200,
+      "Customer hotels fetched successfully",
+      hotels
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 // Get Single Hotel
 const getHotelById = async (req, res, next) => {
@@ -387,6 +404,7 @@ const reorderHotelGallery = async (req, res, next) => {
 module.exports = {
   createHotel,
   getAllHotels,
+  getCustomerHotels,
   getHotelById,
   updateHotel,
   deleteHotel,

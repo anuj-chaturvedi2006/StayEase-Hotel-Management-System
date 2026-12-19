@@ -5,6 +5,7 @@ const upload = require("../middleware/uploadMiddleware");
 const {
   createHotel,
   getAllHotels,
+  getCustomerHotels,
   getHotelById,
   updateHotel,
   uploadHotelGallery,
@@ -19,18 +20,19 @@ const authorizePermissions = require("../middleware/permissionMiddleware");
 
 // Create Hotel
 // Create Hotel
-router.post(
-  "/",
+router.post("/",
   authMiddleware,
   authorizePermissions("hotel.create"),
   upload.single("image"),
   createHotel
 );
 
-// Get All Hotels - Public Route
-router.get("/", getAllHotels);
+// Customer - Get Active Hotels Only
+router.get("/customer", getCustomerHotels);
 
-// Get Single Hotel
+// Admin - Get All Hotels
+router.get("/", authMiddleware, getAllHotels);
+
 // Get Single Hotel - Public Route
 router.get("/:id", getHotelById);
 

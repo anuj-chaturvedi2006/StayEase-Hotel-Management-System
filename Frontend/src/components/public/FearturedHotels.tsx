@@ -28,7 +28,7 @@ export default function FeaturedHotels() {
   useEffect(() => {
     const fetchHotels = async () => {
       try {
-        const response = await api.get("/hotels");
+        const response = await api.get("/hotels/customer");
 
         const hotelData = response.data.data || [];
 

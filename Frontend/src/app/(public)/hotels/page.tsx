@@ -34,7 +34,7 @@ export default function HotelsPage() {
   useEffect(() => {
     const fetchHotels = async () => {
       try {
-        const response = await api.get("/hotels");
+        const response = await api.get("/hotels/customer");
 
         setHotels(
           (response.data.data || []).filter(
