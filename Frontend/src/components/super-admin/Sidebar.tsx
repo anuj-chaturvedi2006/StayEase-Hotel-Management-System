@@ -15,6 +15,7 @@ const menuItems = [
   { name: "Rooms", icon: "▤", path: "/super-admin/rooms" },
   { name: "Bookings", icon: "▣", path: "/super-admin/bookings" },
   { name: "Users", icon: "♙", path: "/super-admin/users" },
+  { name: "Activity", icon: "▥", path: "/super-admin/activity" },
   { name: "Roles & Permissions", icon: "♧", path: "/super-admin/roles" },
   { name: "Reports", icon: "▥", path: "/super-admin/reports" },
   { name: "Settings", icon: "⚙", path: "/super-admin/settings" },

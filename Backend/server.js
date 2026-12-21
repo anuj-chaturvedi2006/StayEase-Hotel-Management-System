@@ -31,9 +31,8 @@ app.use("/api/otp", otpRoutes);
 app.use("/api/hotels", hotelRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/rooms", roomRoutes);
-app.use("/api/activities", activityRoutes);
+app.use("/api/activity", activityRoutes);
 app.use("/api/bookings",bookingRoutes)
-
 app.use("/api/reports", reportRoutes);
 app.use("/api/settings",settingRoutes)
 

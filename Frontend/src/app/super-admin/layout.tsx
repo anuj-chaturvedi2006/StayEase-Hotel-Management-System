@@ -28,6 +28,7 @@ export default function SuperAdminLayout({
     "/super-admin/users": "User Management",
     "/super-admin/roles": "Roles & Permissions",
     "/super-admin/reports": "Reports",
+    "/super-admin/activity": "Activity",
     "/super-admin/settings": "Settings",
   };
 
